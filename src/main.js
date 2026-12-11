@@ -1,0 +1,96 @@
+import './styles/base.css';
+import './styles/boot.css';
+import './styles/classroom.css';
+import './styles/wall.css';
+import './styles/auth.css';
+import './styles/modal.css';
+
+import { CONFIG } from './config.js';
+import { getState, setState, subscribe } from './state.js';
+import { $ } from './utils/dom.js';
+import { installAvatarFallback, matches, students } from './utils/students.js';
+import { initHeader, renderHeader } from './components/header.js';
+import { renderBoot, resetBoot } from './components/boot.js';
+import { renderJourney, bindYearbooks } from './components/The JourneyMap.js';
+import { renderYearbook, renderRoster, renderWall, renderMedia } from './components/views.js';
+import { renderModal, initModalKeys } from './components/profileModal.js';
+import { renderNote } from './components/notes.js';
+import { renderAuth, initAuthModalKeys } from './components/authModal.js';
+import { renderPhotoUploadModal } from './components/photoUploadModal.js';
+import { renderProfileEditModal } from './components/profileEditModal.js';
+import { renderAccountModal } from './components/accountModal.js';
+import { initAuth } from './lib/auth.js';
+import { loadNotes } from './lib/notesStore.js';
+import { loadPhotos } from './lib/photoStore.js';
+import { loadProfiles, onProfilesChange } from './lib/profileStore.js';
+import { loadReactions } from './lib/reactionsStore.js';
+import { loadWall } from './lib/wallStore.js';
+import { initTooltip, hideTooltip } from './components/tooltip.js';
+
+installAvatarFallback();
+const bootEl = $('#boot-view');
+const classEl = $('#class-view');
+
+const enterClass = (view = 'journey', query = '') => {
+  setState({ mode: 'class', view, query });
+};
+const goBoot = () => { hideTooltip(); resetBoot(); setState({ mode: 'boot', modalId: null, noteId: null }); };
+
+renderBoot(bootEl, { expected: CONFIG.expectedProfiles, onEnter: () => enterClass('journey'), onSearch: (q) => enterClass('journey', q.trim()) });
+initHeader({ enterClass, goBoot });
+initTooltip();
+initModalKeys();
+initAuthModalKeys();
+bindYearbooks(classEl);
+
+const VIEWS = { journey: renderJourney, yearbook: renderYearbook, roster: renderRoster, vault: renderMedia, wall: renderWall };
+let last = {};
+
+onProfilesChange(() => {
+  const s = getState();
+  if (s.mode === 'class') {
+    const list = students.filter((x) => matches(x, s.query));
+    VIEWS[s.view](classEl, list, s.query);
+  }
+  if (s.modalId) renderModal();
+});
+
+function render(s) {
+  renderHeader(s);
+  bootEl.hidden = s.mode !== 'boot';
+  classEl.hidden = s.mode !== 'class';
+
+  if (s.mode === 'class') {
+    const list = students.filter((x) => matches(x, s.query));
+    const changed = ['mode', 'view', 'query', 'authReady'].some((k) => last[k] !== s[k]) || (last.user?.id ?? null) !== (s.user?.id ?? null);
+    if (changed) { hideTooltip(); classEl.dataset.view = s.view; VIEWS[s.view](classEl, list, s.query); }
+  }
+  if (last.modalId !== s.modalId || last.gallery !== s.gallery || last.noteId !== s.noteId) { renderModal(); renderNote(); }
+  if ((last.user?.id ?? null) !== (s.user?.id ?? null)) {
+    loadWall(true);
+    loadPhotos(true);
+    loadNotes(true);
+    loadReactions(true);
+  }
+  if (last.authOpen !== s.authOpen || (s.authOpen && last.authError !== s.authError)) renderAuth();
+  if (last.uploadOpen !== s.uploadOpen) renderPhotoUploadModal();
+  if (last.profileEditOpen !== s.profileEditOpen) renderProfileEditModal();
+  if (last.accountOpen !== s.accountOpen) renderAccountModal();
+  if (s.user && s.authOpen) queueMicrotask(() => setState({ authOpen: false, authError: '' }));
+  last = { ...s };
+}
+
+subscribe(render);
+render(getState());
+
+// Boot background data layers + restore session
+loadProfiles();
+loadWall();
+loadPhotos();
+loadNotes();
+loadReactions();
+initAuth().then(() => {
+  let after = null;
+  try { after = sessionStorage.getItem('hub-after-login'); sessionStorage.removeItem('hub-after-login'); } catch { /* ignore */ }
+  if (after && getState().user) enterClass(after);
+});

@@ -1,0 +1,19 @@
+{
+  "name": "BEI-memory-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BEI & Information Engineering class memory hub — The Journey-themed interactive classroom directory",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "import:sheet": "node scripts/import-sheet.mjs"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}

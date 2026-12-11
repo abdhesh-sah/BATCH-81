@@ -1,0 +1,259 @@
+body[data-mode="boot"] {
+  background-color: #f8f4ea;
+  background-image:
+    linear-gradient(rgba(176, 162, 136, 0.2) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(176, 162, 136, 0.2) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.boot-view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 100vh;
+  padding: clamp(28px, 5vh, 54px) 24px 20px;
+  overflow-x: clip;
+}
+
+.boot-inner {
+  width: min(1040px, 100%);
+  text-align: center;
+  position: relative;
+  z-index: 1;
+  margin: auto 0;
+}
+
+.boot-sub0 {
+  margin: 0 0 8px;
+  font-family: var(--f-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #5b5346;
+}
+
+.boot-title {
+  margin: 0;
+  font-family: var(--f-head);
+  font-weight: 700;
+  font-size: clamp(28px, 4.2vw, 44px);
+  letter-spacing: 0.03em;
+  line-height: 1.08;
+  color: #26231e;
+}
+
+.boot-sub {
+  margin: 10px auto 34px;
+  max-width: 680px;
+  font-family: var(--f-body);
+  color: #5d564b;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.boot-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.hardware-card {
+  width: min(780px, 100%);
+  position: relative;
+  background: linear-gradient(180deg, #f3ede0 0%, #eae1ce 100%);
+  border: 1px solid #d6cbb3;
+  border-radius: 12px;
+  padding: 26px 28px 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 22px 44px rgba(42, 34, 20, 0.14),
+    0 6px 14px rgba(42, 34, 20, 0.08);
+}
+
+.hardware {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.screw {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffdf8, #b9ae99);
+  border: 1px solid #968b76;
+  box-shadow: 0 1px 2px rgba(40, 30, 16, 0.25);
+}
+
+.screw::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  right: 2px;
+  height: 1.5px;
+  background: rgba(84, 75, 58, 0.55);
+  transform: translateY(-50%) rotate(-32deg);
+}
+
+.screw.tl { top: 10px; left: 10px; }
+.screw.tr { top: 10px; right: 10px; }
+.screw.bl { bottom: 10px; left: 10px; }
+.screw.br { bottom: 10px; right: 10px; }
+
+.power-btn {
+  cursor: pointer;
+}
+
+.power-btn:focus-visible {
+  outline: none;
+}
+
+.pb-halo {
+  fill: rgba(206, 120, 65, 0.2);
+  transform-origin: 418px 180px;
+  animation: halo 2s ease-in-out infinite;
+}
+
+@keyframes halo {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.25;
+  }
+}
+
+.power-btn:hover .pb-ring,
+.power-btn:focus-visible .pb-ring {
+  fill: #59626a;
+  stroke: #e18b52;
+}
+
+.power-btn:focus-visible .pb-halo {
+  fill: rgba(206, 120, 65, 0.42);
+}
+
+.powered .pb-halo {
+  animation: none;
+  fill: rgba(55, 226, 154, 0.32);
+}
+
+.pb-sticky-txt {
+  font-family: "Caveat", "Segoe Print", cursive;
+  font-size: 13.5px;
+  font-weight: 600;
+  fill: #322a1c;
+  letter-spacing: 0.02em;
+}
+
+.led {
+  transition: filter 0.25s ease, opacity 0.25s ease;
+}
+
+.led-blue.on {
+  filter: url(#glow-blue);
+}
+
+.led-blue.on path {
+  fill: #78c0ff;
+}
+
+.led-green.on {
+  filter: url(#glow-green);
+}
+
+.led-green.on path {
+  fill: #69f298;
+}
+
+.led-red.on {
+  filter: url(#glow-red);
+}
+
+.led-red.on path {
+  fill: #ff776f;
+}
+
+.lcd-glass {
+  fill: url(#lcdBg);
+  stroke: #3f5724;
+  stroke-width: 1.5;
+  transition: filter 0.3s ease;
+}
+
+.lcd-text {
+  font-family: var(--f-mono);
+  font-size: 9.6px;
+  font-weight: 700;
+  fill: #203316;
+  letter-spacing: 0.03em;
+  transition: fill 0.3s ease;
+}
+
+.powered .lcd-glass {
+  fill: url(#lcdBgOn);
+  filter: drop-shadow(0 0 8px rgba(176, 224, 72, 0.45));
+}
+
+.powered .lcd-text {
+  fill: #13210b;
+}
+
+.explore-note {
+  position: absolute;
+  right: 26px;
+  bottom: -12px;
+  padding: 5px 16px 6px;
+  border: 1px solid #dfd098;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #f8eec2 0%, #f1e3a7 100%);
+  box-shadow: 0 5px 12px rgba(42, 34, 18, 0.18);
+  font-family: "Caveat", "Segoe Print", cursive;
+  font-size: 18px;
+  font-weight: 600;
+  color: #362e1f;
+  transform: rotate(-2.5deg);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.explore-note:hover,
+.explore-note:focus-visible {
+  transform: rotate(-1deg) translateY(-2px);
+  box-shadow: 0 8px 16px rgba(42, 34, 18, 0.24);
+}
+
+.boot-foot {
+  width: min(980px, 100%);
+  margin-top: 34px;
+  padding: 16px 12px 4px;
+  border-top: 1px solid #dfd6c3;
+  font-family: var(--f-body);
+  font-size: 12.5px;
+  color: #6b6356;
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 720px) {
+  .hardware-card {
+    padding: 18px 14px 18px;
+  }
+  .explore-note {
+    right: 14px;
+    bottom: -14px;
+    font-size: 16px;
+    padding: 4px 12px;
+  }
+  .boot-sub {
+    font-size: 13.5px;
+    margin-bottom: 24px;
+  }
+}
