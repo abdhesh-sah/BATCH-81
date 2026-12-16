@@ -8,7 +8,8 @@ const LOCAL_USER_KEY = 'ACEM-2081-local-user-roll-v1';
 /** abdhesh.ace081bei004@acem.edu.np -> ACE081BEI004 (mirrors public.email_roll() in schema.sql). */
 export function rollFromEmail(email = '') {
   const m = String(email).trim().toLowerCase().match(/(?:^|[._-])(ace081(?:bct|bei|bce|bel)\d{3})@acem\.edu\.np$/);
-  return m ? m[1].toUpperCase() : null;
+  const roll = m?.[1].toUpperCase();
+  return roll && byRoll(roll) ? roll : null;
 }
 
 /** Suggest an ACEM email pattern from a student record, e.g. aaradhya.ace081bei001@acem.edu.np */

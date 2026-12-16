@@ -5,7 +5,7 @@ export const CONFIG = {
   department: 'BCT · BEI · BCE · BEL Engineering',
   shortName: 'ACEM BATCH 2081',
   hubName: 'MEMORY HUB',
-  expectedProfiles: 166, // total batch size across BCT (93), BEI (41), BCE (28), BEL (4)
+  expectedProfiles: 167, // active profiles across BCT (93), BEI (42), BCE (28), BEL (4)
   departments: {
     BCT: { label: 'BCT', name: 'Computer Engineering' },
     BEI: { label: 'BEI', name: 'Electronics, Communication & Information' },

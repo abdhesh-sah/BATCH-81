@@ -23,7 +23,7 @@ src/
   main.js                     entry: wires state -> views
   config.js                   batch, departments, benches, expected class size
   state.js                    tiny observable store (mode, view, query, modals)
-  data/students.json          all 166 profiles  <-- the main data file
+  data/students.json          student roster and profiles  <-- the main data file
   utils/                      audio, dom/esc helpers, student helpers, lightbox
   components/
     boot.js                   Arduino + breadboard intro, power-on sequence
@@ -52,6 +52,8 @@ Share `/batch_profile_form.html`. It posts to a Google Apps Script web app (`SCR
 3. Apply: `npm run import:sheet -- path/to/batch_profile_form.csv --write`
 
 Rows are matched to existing students by roll number. Rows without "Yes" permission, with a bad or unknown roll, or superseded by a later submission are skipped and listed. Photos are downloaded from Drive into `public/images/students/` and `public/images/memories/` (the Drive files must be shared as *Anyone with the link*; otherwise the script prints the ones to download by hand). A backup `students.json.bak` is written each time. Options: `--no-photos`, `--overwrite`.
+
+Assigned roll numbers are fixed. Keep a roster entry when a student leaves, and leave its name empty rather than reusing or shifting that roll number. Entries with empty names are retained in `students.json` but hidden from active student views and sign-in.
 
 ## Login (optional)
 Without setup the Wall is browser-only. To make it shared and members-only (ACEM Batch 2081 emails), follow [`docs/LOGIN-SETUP.md`](docs/LOGIN-SETUP.md). Database rules live in `supabase/schema.sql`; data layer in `src/lib/` (`wallStore.js`, `auth.js`).

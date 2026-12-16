@@ -2,7 +2,7 @@ import data from '../data/students.json';
 import { CONFIG } from '../config.js';
 import { esc } from './dom.js';
 
-export const students = data;
+export const students = data.filter((s) => String(s.name || '').trim());
 export const DEPT_ORDER = ['BCT', 'BEI', 'BCE', 'BEL'];
 export const benchLabel = (n) => CONFIG.benches.find((b) => b.id === n)?.label ?? `Bench #${String(n).padStart(2, '0')}`;
 export const deptName = (dept) => CONFIG.departments?.[dept]?.name ?? dept;
