@@ -103,6 +103,8 @@ export function applyProfileOverrides(overrides = []) {
     s.favoriteTool = patch?.favorite_tool ?? patch?.favoriteTool ?? base.favoriteTool;
     s.quote = patch?.quote || base.quote;
     s.linkedin = patch?.linkedin || base.linkedin;
-    s.avatar = patch?.avatar_url || patch?.avatarUrl || base.avatar;
+    s.rawAvatarUrl = patch?.raw_avatar_url ?? patch?.avatar_url ?? patch?.avatarUrl ?? '';
+    s.hasLiveProfile = Boolean(patch);
+    s.avatar = patch?.resolved_avatar_url || patch?.avatar_url || patch?.avatarUrl || base.avatar;
   }
 }

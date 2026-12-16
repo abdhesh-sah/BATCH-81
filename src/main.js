@@ -20,8 +20,8 @@ import { renderPhotoUploadModal } from './components/photoUploadModal.js';
 import { renderProfileEditModal } from './components/profileEditModal.js';
 import { renderAccountModal } from './components/accountModal.js';
 import { initAuth } from './lib/auth.js';
-import { loadNotes } from './lib/notesStore.js';
-import { loadPhotos } from './lib/photoStore.js';
+import { loadNotes, onNotesChange } from './lib/notesStore.js';
+import { loadPhotos, onPhotosChange } from './lib/photoStore.js';
 import { loadProfiles, onProfilesChange } from './lib/profileStore.js';
 import { loadReactions } from './lib/reactionsStore.js';
 import { loadWall } from './lib/wallStore.js';
@@ -54,6 +54,15 @@ onProfilesChange(() => {
   }
   if (s.modalId) renderModal();
 });
+onNotesChange(() => {
+  const s = getState();
+  if (s.modalId) renderModal();
+  if (s.noteId) renderNote();
+});
+onPhotosChange(() => {
+  const s = getState();
+  if (s.modalId) renderModal();
+});
 
 function render(s) {
   renderHeader(s);
@@ -67,6 +76,7 @@ function render(s) {
   }
   if (last.modalId !== s.modalId || last.gallery !== s.gallery || last.noteId !== s.noteId) { renderModal(); renderNote(); }
   if ((last.user?.id ?? null) !== (s.user?.id ?? null)) {
+    loadProfiles(true);
     loadWall(true);
     loadPhotos(true);
     loadNotes(true);
@@ -74,7 +84,7 @@ function render(s) {
   }
   if (last.authOpen !== s.authOpen || (s.authOpen && last.authError !== s.authError)) renderAuth();
   if (last.uploadOpen !== s.uploadOpen) renderPhotoUploadModal();
-  if (last.profileEditOpen !== s.profileEditOpen) renderProfileEditModal();
+  if (last.profileEditOpen !== s.profileEditOpen || last.profileEditRoll !== s.profileEditRoll) renderProfileEditModal();
   if (last.accountOpen !== s.accountOpen) renderAccountModal();
   if (s.user && s.authOpen) queueMicrotask(() => setState({ authOpen: false, authError: '' }));
   last = { ...s };

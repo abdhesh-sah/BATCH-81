@@ -14,6 +14,7 @@ const state = {
   uploadOpen: false,
   uploadPreselect: null, // { albumId?, subjectRoll? }
   profileEditOpen: false,
+  profileEditRoll: null,
   accountOpen: false,
 };
 

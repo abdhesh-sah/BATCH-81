@@ -122,7 +122,7 @@
 /* Datasheet gallery header & Note modal tabs */
 .ds-gallery-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .ds-gallery-head h3 { margin: 0; }
-.note-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 10px; background: #f1f5f9; }
+.note-mode-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 10px; background: #f1f5f9; }
 .note-mode-tab { padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; font-size: 13px; font-weight: 600; color: var(--muted); }
 .note-mode-tab.active { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(17, 28, 44, 0.08); }
 .note-vis-select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; }

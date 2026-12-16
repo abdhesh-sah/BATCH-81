@@ -20,15 +20,21 @@ const isMissingTable = (e) => e?.code === 'PGRST205' || e?.code === '42P01' || /
 let cache = [];
 let status = REMOTE ? 'idle' : 'ready';
 let error = '';
+let loadSeq = 0;
 const subs = new Set();
 const emit = () => subs.forEach((fn) => fn());
 
 export const onNotesChange = (fn) => (subs.add(fn), () => subs.delete(fn));
 export const notesStatus = () => ({ status, error, remote: REMOTE });
 export const allNotes = () => cache;
+export const sharedNotes = () => cache.filter((n) => n.visibility !== 'private');
 export const notesForSubject = (roll) => {
   const key = String(roll || '').toUpperCase();
   return key ? cache.filter((n) => (n.subjectRoll || '').toUpperCase() === key) : [];
+};
+export const sharedNotesForSubject = (roll) => {
+  const key = String(roll || '').toUpperCase();
+  return key ? cache.filter((n) => n.visibility !== 'private' && (n.subjectRoll || '').toUpperCase() === key) : [];
 };
 
 const uid = () => `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -75,23 +81,31 @@ export async function loadNotes(force = false) {
     emit();
     return;
   }
-  if (status === 'loading' || (status === 'ready' && !force)) return;
+  if (!force && (status === 'loading' || status === 'ready')) return;
+  const seq = ++loadSeq;
   status = 'loading';
   error = '';
   emit();
   try {
     const client = await getClient();
-    const { data, error: e } = await client
-      .from('notes')
-      .select(COLS)
+    const myId = getState().user?.id ?? null;
+    let query = client.from('notes').select(COLS);
+    if (myId) {
+      query = query.or(`visibility.in.(public,batch),user_id.eq.${myId}`);
+    } else {
+      query = query.eq('visibility', 'public');
+    }
+    const { data, error: e } = await query
       .order('pinned', { ascending: false })
       .order('updated_at', { ascending: false })
       .limit(500);
     if (e) throw e;
-    const myId = getState().user?.id ?? null;
-    cache = sortNotes((data || []).map((r) => fromRow(r, myId)));
+    if (seq !== loadSeq) return;
+    const safeRows = (data || []).filter((r) => r.visibility !== 'private' || (myId && r.user_id === myId));
+    cache = sortNotes(safeRows.map((r) => fromRow(r, myId)));
     status = 'ready';
   } catch (e) {
+    if (seq !== loadSeq) return;
     if (isMissingTable(e)) {
       cache = [];
       status = 'ready';
@@ -210,9 +224,10 @@ export async function updateNote(id, patch) {
   }
 
   const client = await getClient();
-  const { data, error: e } = await client.from('notes').update(next).eq('id', id).select(COLS).single();
+  const { data, error: e } = await client.from('notes').update(next).eq('id', id).select(COLS);
   if (e) throw new Error(e.message || 'Could not update note.');
-  const updated = fromRow(data, getState().user?.id ?? null);
+  if (!data || data.length === 0) throw new Error('Not allowed to update this note (0 rows affected).');
+  const updated = fromRow(data[0], getState().user?.id ?? null);
   cache = sortNotes(cache.map((n) => (n.id === id ? updated : n)));
   emit();
   return updated;
@@ -226,8 +241,9 @@ export async function deleteNote(id) {
     return;
   }
   const client = await getClient();
-  const { error: e } = await client.from('notes').delete().eq('id', id);
+  const { data, error: e } = await client.from('notes').delete().eq('id', id).select('id');
   if (e) throw new Error(e.message || 'Could not delete note.');
+  if (!data || data.length === 0) throw new Error('Not allowed to delete this note (0 rows affected).');
   cache = cache.filter((n) => n.id !== id);
   emit();
 }

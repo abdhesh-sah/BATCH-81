@@ -7,9 +7,6 @@ With them, the hub becomes a **shared, verified ACEM Batch 2081 platform** where
 - **Private & Batch Notes storage** (RLS-protected private personal notes about classmates in `public.notes`, plus Markdown export from Account & Security)
 - **The Wall & Yearbook Memoirs** (Sticky notes, Polaroid photo posts, Batch-only posts, and synced likes/bookmarks)
 
-## 1. Create the project
-1. Go to <https://supabase.com> → sign up → **New project** (free plan is enough). Pick a region near Nepal (e.g. Singapore / Mumbai).
-2. **Project Settings → API**: copy the **Project URL** and the **publishable** key (or legacy **anon public** key).
 
 ## 2. Create the database, storage bucket & security rules
 1. **SQL Editor → New query**, paste the whole of `supabase/schema.sql`, click **Run**. (Safe to re-run when upgrading!)

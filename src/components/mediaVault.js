@@ -6,6 +6,7 @@ import {
   onPhotosChange,
   photoStatus,
   TAG_LIST,
+  updatePhoto,
   YEAR_META,
 } from '../lib/photoStore.js';
 import {
@@ -17,9 +18,9 @@ import {
 } from '../lib/reactionsStore.js';
 import { REMOTE } from '../lib/supabase.js';
 import { getState, setState, subscribe } from '../state.js';
-import { esc } from '../utils/dom.js';
+import { $, esc } from '../utils/dom.js';
 import { closeLightbox, openLightbox } from '../utils/lightbox.js';
-import { avatarImg, benchLabel, DEPT_ORDER, students } from '../utils/students.js';
+import { avatarImg, benchLabel, byRoll, DEPT_ORDER, students } from '../utils/students.js';
 import { wallStoryCount } from './wall.js';
 
 const GRID_PAGE_SIZE = 48;
@@ -128,6 +129,7 @@ function photoCardHtml(p, idx, user) {
   const saved = isReacted('photo', p.id, 'bookmark');
   const hearts = reactionCount('photo', p.id, 0);
   const canDelete = p.source !== 'static' && (p.mine || user?.isAdmin);
+  const canEdit = canDelete;
   const poster = p.ownerStudent || p.student;
 
   return `
@@ -149,6 +151,7 @@ function photoCardHtml(p, idx, user) {
         <div class="vault-card-reacts">
           <button type="button" class="vault-mini-act ${liked ? 'is-on' : ''}" data-photo-heart="${esc(p.id)}" aria-label="Like photo" title="Like">♥${hearts ? ` ${hearts}` : ''}</button>
           <button type="button" class="vault-mini-act ${saved ? 'is-on' : ''}" data-photo-save="${esc(p.id)}" aria-label="Save photo" title="Save to bookmarks">★</button>
+          ${canEdit ? `<button type="button" class="vault-mini-act" data-photo-edit="${esc(p.id)}" aria-label="Edit photo metadata" title="Edit photo">✎</button>` : ''}
           ${canDelete ? `<button type="button" class="vault-mini-act is-del" data-photo-del="${esc(p.id)}" aria-label="Delete uploaded photo" title="Delete photo">✕</button>` : ''}
         </div>
       </div>
@@ -160,11 +163,13 @@ function buildLbFooter(item, user) {
   const saved = isReacted('photo', item.id, 'bookmark');
   const hearts = reactionCount('photo', item.id, 0);
   const canDelete = item.source !== 'static' && (item.mine || user?.isAdmin);
+  const canEdit = canDelete;
   return `
     <button type="button" class="btn ${liked ? 'primary' : ''}" data-lb-action="heart">♥ ${liked ? 'Liked' : 'Like'}${hearts ? ` (${hearts})` : ''}</button>
     <button type="button" class="btn ${saved ? 'primary' : ''}" data-lb-action="bookmark">${saved ? '★ Saved' : '☆ Save'}</button>
     <button type="button" class="btn" data-lb-action="datasheet">Datasheet</button>
     <button type="button" class="btn" data-lb-action="gallery">Gallery</button>
+    ${canEdit ? `<button type="button" class="btn" data-lb-action="edit">Edit</button>` : ''}
     ${canDelete ? `<button type="button" class="btn um-danger-btn" data-lb-action="delete">Delete</button>` : ''}`;
 }
 
@@ -194,6 +199,11 @@ function openVaultLightbox(items, idx) {
         await toggleReaction('photo', lbItem.id, act);
         lbItem.footerHtml = buildLbFooter(lbItem.photoRef, getState().user);
         btn.closest('.vault-lb-foot').innerHTML = lbItem.footerHtml;
+        return;
+      }
+      if (act === 'edit') {
+        closeLightbox(true);
+        openPhotoEditModal(lbItem.photoRef);
         return;
       }
       if (act === 'delete') {
@@ -558,6 +568,13 @@ export function renderMedia(root, list = students) {
       return;
     }
 
+    const editBtn = e.target.closest('[data-photo-edit]');
+    if (editBtn) {
+      const target = allPhotos().find((p) => p.id === editBtn.dataset.photoEdit);
+      if (target) openPhotoEditModal(target);
+      return;
+    }
+
     const delBtn = e.target.closest('[data-photo-del]');
     if (delBtn) {
       const target = allPhotos().find((p) => p.id === delBtn.dataset.photoDel);
@@ -672,6 +689,100 @@ export function renderMedia(root, list = students) {
         modalId: Number(openStudent.dataset.openStudent),
         gallery: openStudent.dataset.gallery === '1',
       });
+    }
+  });
+}
+
+function openPhotoEditModal(photo) {
+  if (!photo || photo.source === 'static') return;
+  const host = $('#photo-edit-root') ?? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'photo-edit-root' });
+  const subj = photo.subjectRoll ? byRoll(photo.subjectRoll) : null;
+
+  host.innerHTML = `
+    <div class="backdrop auth-backdrop" data-pe-close>
+      <form class="auth-card hub-modal-wide" id="photo-edit-form" role="dialog" aria-modal="true" aria-labelledby="ph-edit-title">
+        <button type="button" class="close" data-pe-close aria-label="Close">✕</button>
+        <h3 id="ph-edit-title">Edit Shared Photo</h3>
+        <p class="auth-sub">Owner: <b>${esc(photo.ownerStudent?.name || photo.ownerRoll)}</b> (${esc(photo.ownerRoll)})</p>
+
+        <div class="pe-grid">
+          <div>
+            <label for="ph-title">Memory Title *</label>
+            <input id="ph-title" name="title" maxlength="120" required value="${esc(photo.title)}" />
+          </div>
+          <div>
+            <label for="ph-album">Album</label>
+            <select id="ph-album" name="albumId">
+              ${ALBUMS.map((a) => `<option value="${esc(a.id)}" ${a.id === photo.album.id ? 'selected' : ''}>${esc(a.year)} · ${esc(a.title)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label for="ph-tag">Tag</label>
+            <select id="ph-tag" name="tag">
+              ${TAG_LIST.filter((t) => t !== 'all').map((t) => `<option value="${esc(t)}" ${t === photo.tag ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label for="ph-vis">Visibility</label>
+            <select id="ph-vis" name="visibility">
+              <option value="public" ${photo.visibility !== 'batch' ? 'selected' : ''}>🌐 Public</option>
+              <option value="batch" ${photo.visibility === 'batch' ? 'selected' : ''}>🔒 Batch 2081 Only</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="ph-subject">Tagged Classmate (optional)</label>
+        <input id="ph-subject" name="subject" list="ph-stu-list" autocomplete="off" value="${subj ? esc(`${subj.name} · ${subj.roll}`) : ''}" placeholder="Leave blank or pick a classmate..." />
+        <datalist id="ph-stu-list">${students.map((s) => `<option value="${esc(s.name)} · ${esc(s.roll)}"></option>`).join('')}</datalist>
+
+        <label for="ph-caption">Caption / Story</label>
+        <textarea id="ph-caption" name="caption" rows="2" maxlength="300">${esc(photo.caption || '')}</textarea>
+
+        <p class="form-error" id="ph-err" role="alert"></p>
+        <div class="hub-modal-actions">
+          <button type="button" class="btn" data-pe-close>Cancel</button>
+          <button type="submit" class="btn primary">Save Photo</button>
+        </div>
+      </form>
+    </div>`;
+
+  const close = () => { host.innerHTML = ''; };
+  host.querySelectorAll('[data-pe-close]').forEach((el) =>
+    el.addEventListener('click', (e) => { if (e.target === el || el.tagName === 'BUTTON') close(); })
+  );
+
+  $('#photo-edit-form', host)?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = $('#ph-err', host);
+    const btn = e.currentTarget.querySelector('.primary');
+    const fd = new FormData(e.currentTarget);
+    errEl.textContent = '';
+
+    let subjectRoll = null;
+    const rawSubj = String(fd.get('subject') || '').trim();
+    if (rawSubj) {
+      const m = rawSubj.match(/ACE081[A-Z]{3}\d{3}/i);
+      const s = m ? byRoll(m[0]) : students.find((x) => x.name.toLowerCase() === rawSubj.toLowerCase());
+      if (!s) { errEl.textContent = 'Pick a classmate from the list, or clear that box.'; return; }
+      subjectRoll = s.roll;
+    }
+
+    const album = ALBUMS.find((a) => a.id === fd.get('albumId')) || ALBUMS[1];
+    btn.disabled = true;
+    try {
+      await updatePhoto(photo.id, {
+        title: String(fd.get('title') || ''),
+        caption: String(fd.get('caption') || ''),
+        albumId: album.id,
+        tag: String(fd.get('tag') || album.tag),
+        year: album.year,
+        subjectRoll,
+        visibility: String(fd.get('visibility') || 'public'),
+      });
+      close();
+    } catch (ex) {
+      errEl.textContent = ex.message;
+      btn.disabled = false;
     }
   });
 }

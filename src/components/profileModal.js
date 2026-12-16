@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import { notesForSubject } from '../lib/notesStore.js';
-import { photosForStudent } from '../lib/photoStore.js';
+import { deletePhoto, photosForStudent } from '../lib/photoStore.js';
 import { REMOTE } from '../lib/supabase.js';
 import { getState, setState } from '../state.js';
 import { esc, $ } from '../utils/dom.js';
@@ -23,6 +23,7 @@ export function renderModal() {
   const privateNotesCount = notesForSubject(s.roll).length;
   const stuPhotos = photosForStudent(s);
   const isMe = st.user?.roll?.toUpperCase() === s.roll.toUpperCase();
+  const canEditProfile = isMe || Boolean(st.user?.isAdmin);
   const canAdd = !REMOTE || Boolean(st.user);
   document.body.classList.add('modal-open');
 
@@ -69,7 +70,7 @@ export function renderModal() {
       <footer class="ds-foot">
         <button class="btn" data-nav="-1">← PREV</button>
         <button class="btn" data-act="note">✎ NOTES &amp; MEMOIR${(notes + privateNotesCount) ? ` (${notes + privateNotesCount})` : ''}</button>
-        ${isMe ? `<button class="btn" data-act="edit-me">✎ EDIT PROFILE</button>` : ''}
+        ${canEditProfile ? `<button class="btn" data-act="edit-me">✎ ${isMe ? 'EDIT PROFILE' : 'EDIT (ADMIN)'}</button>` : ''}
         <button class="btn" data-act="gallery">▣ ${st.gallery ? 'PROFILE' : `GALLERY (${stuPhotos.length})`}</button>
         <button class="btn primary" data-nav="1">NEXT →</button>
       </footer>
@@ -85,7 +86,7 @@ export function renderModal() {
   root.querySelector('[data-act="note"]').addEventListener('click', () => setState({ noteId: s.id }));
   root.querySelector('[data-act="edit-me"]')?.addEventListener('click', () => {
     closeModal();
-    setState({ profileEditOpen: true });
+    setState({ profileEditOpen: true, profileEditRoll: s.roll });
   });
   root.querySelector('[data-act="add-stu-photo"]')?.addEventListener('click', () => {
     if (!canAdd) { setState({ authOpen: true }); return; }
@@ -106,14 +107,30 @@ export function renderModal() {
   root.querySelectorAll('[data-gallery-idx]').forEach((btn) => {
     btn.addEventListener('click', () => {
       openLightbox({
-        items: stuPhotos.map((p, i) => ({
-          src: p.src,
-          alt: `${p.title || 'Memory photo'} — ${s.name}`,
-          title: p.title || s.name,
-          subtitle: `${s.roll} · Gallery Photo ${i + 1} of ${stuPhotos.length}`,
-          avatarHtml: avatarImg(s, 'vault-mini-avatar'),
-        })),
+        items: stuPhotos.map((p, i) => {
+          const canDel = p.source !== 'static' && (p.mine || st.user?.isAdmin);
+          return {
+            photoRef: p,
+            src: p.src,
+            alt: `${p.title || 'Memory photo'} — ${s.name}`,
+            title: p.title || s.name,
+            subtitle: `${s.roll} · Gallery Photo ${i + 1} of ${stuPhotos.length}`,
+            avatarHtml: avatarImg(s, 'vault-mini-avatar'),
+            footerHtml: canDel ? '<button type="button" class="btn um-danger-btn" data-lb-action="delete">Delete</button>' : '',
+          };
+        }),
         index: Number(btn.dataset.galleryIdx),
+        onAction: async (actBtn, item) => {
+          if (actBtn.dataset.lbAction === 'delete' && item.photoRef) {
+            if (!window.confirm('Delete this uploaded photo?')) return;
+            try {
+              await deletePhoto(item.photoRef);
+              closeLightbox(true);
+            } catch (ex) {
+              window.alert(ex.message);
+            }
+          }
+        },
       });
     });
   });
@@ -141,7 +158,7 @@ export function initModalKeys() {
     if (isLightboxOpen()) return;
     const st = getState();
     if (st.uploadOpen) { if (e.key === 'Escape') setState({ uploadOpen: false, uploadPreselect: null }); return; }
-    if (st.profileEditOpen) { if (e.key === 'Escape') setState({ profileEditOpen: false }); return; }
+    if (st.profileEditOpen) { if (e.key === 'Escape') setState({ profileEditOpen: false, profileEditRoll: null }); return; }
     if (st.accountOpen) { if (e.key === 'Escape') setState({ accountOpen: false }); return; }
     if (st.noteId) { if (e.key === 'Escape') setState({ noteId: null }); return; }
     if (!st.modalId) return;

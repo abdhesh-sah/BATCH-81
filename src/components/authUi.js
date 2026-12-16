@@ -28,7 +28,7 @@ export function initAuthUi() {
     const st = getState();
     if (act === 'signout') await signOut();
     else if (act === 'profile' && st.user?.student) setState({ modalId: st.user.student.id, gallery: false });
-    else if (act === 'edit-profile') setState({ profileEditOpen: true });
+    else if (act === 'edit-profile') setState({ profileEditOpen: true, profileEditRoll: null });
     else if (act === 'upload') setState({ mode: 'class', view: 'vault', uploadOpen: true, uploadPreselect: null });
     else if (act === 'account') setState({ accountOpen: true });
   });

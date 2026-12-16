@@ -111,7 +111,7 @@ export function renderAccountModal() {
   });
 
   root.querySelector('[data-acc-edit]')?.addEventListener('click', () => {
-    setState({ accountOpen: false, profileEditOpen: true });
+    setState({ accountOpen: false, profileEditOpen: true, profileEditRoll: null });
   });
 
   root.querySelector('[data-acc-signout]')?.addEventListener('click', async () => {

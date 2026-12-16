@@ -6,6 +6,13 @@ import { getState } from '../state.js';
 import { assertUploadSize, compressImage, MAX_UPLOAD_BYTES } from '../utils/imageCompress.js';
 import { byRoll, students } from '../utils/students.js';
 import { idbDelete, idbGetAll, idbPut } from './idb.js';
+import {
+  assertOwnedFolder,
+  deletePhoto as deleteStoragePhoto,
+  extractStoragePath,
+  placeholderPhotoUrl,
+  tryResolveSignedUrl,
+} from './storageHelpers.js';
 import { friendlyStorageError, getClient, REMOTE } from './supabase.js';
 
 export const ALBUMS = [
@@ -61,6 +68,7 @@ let livePhotos = [];
 let staticCache = null;
 let status = REMOTE ? 'idle' : 'ready';
 let error = '';
+let loadSeq = 0;
 const subs = new Set();
 const emit = () => subs.forEach((fn) => fn());
 
@@ -141,14 +149,15 @@ function ensureStaticPhotos() {
   return staticCache;
 }
 
-function fromRow(r, myId) {
+function fromRow(r, myId, resolvedSrc = null) {
   const owner = byRoll(r.owner_roll) || null;
   const subject = r.subject_roll ? byRoll(r.subject_roll) : null;
   const student = subject || owner || students[0];
   const album = albumById(r.album_id);
   return {
     id: r.id,
-    src: r.url || r.dataUrl,
+    src: resolvedSrc || r.dataUrl || r.url,
+    url: r.url || null,
     student,
     ownerStudent: owner,
     ownerRoll: r.owner_roll || 'LOCAL',
@@ -164,12 +173,23 @@ function fromRow(r, myId) {
     featured: true,
     source: REMOTE ? 'remote' : 'local',
     mine: REMOTE ? r.user_id === myId : true,
-    storagePath: r.storage_path || null,
+    storagePath: r.storage_path || extractStoragePath(r.url) || null,
     width: r.width || null,
     height: r.height || null,
     sizeBytes: r.size_bytes || null,
     createdAt: r.created_at || r.createdAt,
   };
+}
+
+async function hydratePhotoRow(client, r, myId) {
+  if (!REMOTE || r.dataUrl) return fromRow(r, myId, r.dataUrl);
+  const storagePath = r.storage_path || extractStoragePath(r.url);
+  let resolvedSrc = r.url || '';
+  if (storagePath) {
+    const signed = await tryResolveSignedUrl(client, storagePath);
+    resolvedSrc = signed || placeholderPhotoUrl('Photo unavailable');
+  }
+  return fromRow(r, myId, resolvedSrc);
 }
 
 export function allPhotos() {
@@ -200,7 +220,8 @@ export async function loadPhotos(force = false) {
     emit();
     return;
   }
-  if (status === 'loading' || (status === 'ready' && !force)) return;
+  if (!force && (status === 'loading' || status === 'ready')) return;
+  const seq = ++loadSeq;
   status = 'loading';
   error = '';
   emit();
@@ -213,9 +234,12 @@ export async function loadPhotos(force = false) {
       .limit(500);
     if (e) throw e;
     const myId = getState().user?.id ?? null;
-    livePhotos = (data || []).map((r) => fromRow(r, myId));
+    const hydrated = await Promise.all((data || []).map((r) => hydratePhotoRow(client, r, myId)));
+    if (seq !== loadSeq) return;
+    livePhotos = hydrated;
     status = 'ready';
   } catch (e) {
+    if (seq !== loadSeq) return;
     if (isMissingTable(e)) {
       livePhotos = [];
       status = 'ready';
@@ -314,15 +338,82 @@ export async function uploadPhoto({
   const { data, error: dbErr } = await client.from('photos').insert(rowPayload).select(COLS).single();
   if (dbErr) {
     // Clean up orphaned file in storage if metadata insert fails
-    try { await client.storage.from('batch-photos').remove([storagePath]); } catch { /* ignore */ }
+    try {
+      assertOwnedFolder(storagePath, user.roll);
+      await client.storage.from('batch-photos').remove([storagePath]);
+    } catch { /* ignore */ }
     if (isMissingTable(dbErr)) throw new Error('Photos table is not set up yet. Run supabase/schema.sql in Supabase.');
     throw new Error(dbErr.message || 'Could not save photo metadata.');
   }
 
-  const photo = fromRow(data, user.id);
+  const photo = await hydratePhotoRow(client, data, user.id);
   livePhotos = [photo, ...livePhotos];
   emit();
   return photo;
+}
+
+export async function updatePhoto(id, patch) {
+  const existing = livePhotos.find((p) => p.id === id);
+  if (!existing || existing.source === 'static') throw new Error('Photo not found.');
+
+  const cleanTitle = patch.title !== undefined ? String(patch.title).trim() : existing.title;
+  if (!cleanTitle) throw new Error('Give this memory photo a short title.');
+  if (cleanTitle.length > 120) throw new Error('Title must be under 120 characters.');
+
+  const album = albumById(patch.albumId ?? existing.album.id);
+  const tag = patch.tag !== undefined ? (patch.tag || album.tag) : existing.tag;
+  const year = patch.year !== undefined ? (patch.year || album.year) : album.year;
+  const subj = patch.subjectRoll !== undefined
+    ? (patch.subjectRoll ? byRoll(patch.subjectRoll) : null)
+    : (existing.subjectRoll ? byRoll(existing.subjectRoll) : null);
+  const ownerStudent = byRoll(existing.ownerRoll);
+  const dept = subj?.dept || ownerStudent?.dept || existing.dept || 'BEI';
+  const visibility = (patch.visibility ?? existing.visibility) === 'batch' ? 'batch' : 'public';
+  const caption = patch.caption !== undefined ? String(patch.caption || '').trim().slice(0, 300) : existing.caption;
+
+  if (!REMOTE) {
+    const rows = await idbGetAll('photos');
+    const raw = rows.find((r) => r.id === id);
+    if (!raw) throw new Error('Photo not found.');
+    const nextRecord = {
+      ...raw,
+      subject_roll: subj?.roll || null,
+      album_id: album.id,
+      tag,
+      year,
+      dept,
+      title: cleanTitle,
+      caption,
+      visibility,
+    };
+    await idbPut('photos', nextRecord);
+    const updated = fromRow(nextRecord, null);
+    livePhotos = livePhotos.map((p) => (p.id === id ? updated : p));
+    emit();
+    return updated;
+  }
+
+  const user = getState().user;
+  if (!user) throw new Error('Please sign in first.');
+  const client = await getClient();
+  const payload = {
+    subject_roll: subj?.roll || null,
+    album_id: album.id,
+    tag,
+    year,
+    dept,
+    title: cleanTitle,
+    caption,
+    visibility,
+  };
+  const { data, error: dbErr } = await client.from('photos').update(payload).eq('id', id).select(COLS);
+  if (dbErr) throw new Error(dbErr.message || 'Could not update photo.');
+  if (!data || data.length === 0) throw new Error('Not allowed to update this photo (0 rows affected).');
+
+  const updated = await hydratePhotoRow(client, data[0], user.id);
+  livePhotos = livePhotos.map((p) => (p.id === id ? updated : p));
+  emit();
+  return updated;
 }
 
 export async function deletePhoto(photo) {
@@ -334,11 +425,13 @@ export async function deletePhoto(photo) {
     return;
   }
   const client = await getClient();
-  const { error: dbErr } = await client.from('photos').delete().eq('id', photo.id);
-  if (dbErr) throw new Error(dbErr.message || 'Could not delete photo.');
-  if (photo.storagePath) {
-    try { await client.storage.from('batch-photos').remove([photo.storagePath]); } catch { /* ignore */ }
-  }
+  const storagePath = photo.storagePath || photo.storage_path || extractStoragePath(photo.url || photo.src);
+  await deleteStoragePhoto(client, {
+    id: photo.id,
+    storage_path: storagePath,
+    owner_roll: photo.ownerRoll || photo.owner_roll,
+    url: photo.url || photo.src,
+  });
   livePhotos = livePhotos.filter((p) => p.id !== photo.id);
   emit();
 }

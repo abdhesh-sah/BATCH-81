@@ -18,7 +18,7 @@ export function getClient() {
 export function friendlyStorageError(err, maxBytes = 5 * 1024 * 1024, fallback = 'File upload failed.') {
   const m = err?.message || '';
   if (/bucket not found/i.test(m)) {
-    return 'Storage bucket "batch-photos" does not exist yet in Supabase. Run supabase/schema.sql in Supabase SQL Editor (or create a public bucket named "batch-photos" in Storage).';
+    return 'Storage bucket "batch-photos" does not exist yet in Supabase. Run supabase/schema.sql in Supabase SQL Editor (or create a private bucket named "batch-photos" in Storage).';
   }
   if (/row-level security|permission|unauthorized/i.test(m)) {
     return 'Storage upload policy blocked this upload. Add INSERT policy for authenticated users on bucket "batch-photos" in Supabase Storage -> Policies.';

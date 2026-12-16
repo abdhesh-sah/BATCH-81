@@ -1,16 +1,16 @@
 import { CONFIG } from '../config.js';
-import { uploadPhoto } from '../lib/photoStore.js';
+import { deletePhoto, uploadPhoto } from '../lib/photoStore.js';
 import { isReacted, onReactionsChange, reactionCount, toggleReaction } from '../lib/reactionsStore.js';
 import { REMOTE } from '../lib/supabase.js';
-import { addPost, loadWall, onWallChange, removePost, wallPosts, wallStatus } from '../lib/wallStore.js';
+import { addPost, loadWall, onWallChange, removePost, updatePost, wallPosts, wallStatus } from '../lib/wallStore.js';
 import { getState, setState } from '../state.js';
-import { esc } from '../utils/dom.js';
+import { $, esc } from '../utils/dom.js';
 import { ALLOWED_IMAGE_ACCEPT, formatBytes, MAX_RAW_BYTES, MAX_UPLOAD_BYTES, validateImageFile } from '../utils/imageCompress.js';
 import { openLightbox } from '../utils/lightbox.js';
 import { avatarImg, byRoll, students } from '../utils/students.js';
 
 const PAGE_SIZE = 60;
-const ui = { composerOpen: false, limit: PAGE_SIZE, filter: 'all', layout: 'collage', args: null };
+const ui = { composerOpen: false, editingId: null, limit: PAGE_SIZE, filter: 'all', layout: 'collage', args: null };
 let bound = false;
 
 const SEED_MEMORIES = [
@@ -268,10 +268,12 @@ function itemHtml(item, user) {
       ? '<span class="wall-pin" aria-hidden="true"></span><span class="wall-clip" aria-hidden="true"></span>'
       : '<span class="wall-tape" aria-hidden="true"></span>';
     const canDelete = item.isLive && (item.mine || user?.isAdmin);
+    const canEdit = item.isLive && Boolean(user?.isAdmin);
     return `
       <article class="note wall-polaroid" style="--rot:${rot}deg" data-post-id="${esc(item.id)}">
         ${tapeHtml}
-        ${canDelete ? `<button type="button" class="note-del" data-del-post="${esc(item.id)}" title="Delete your polaroid" aria-label="Delete this polaroid">✕</button>` : ''}
+        ${canEdit ? `<button type="button" class="note-edit" data-edit-post="${esc(item.id)}" title="Edit post (admin)" aria-label="Edit this polaroid">✎</button>` : ''}
+        ${canDelete ? `<button type="button" class="note-del" data-del-post="${esc(item.id)}" title="${item.mine ? 'Delete your polaroid' : 'Delete (admin)'}" aria-label="Delete this polaroid">✕</button>` : ''}
         <button type="button" class="wall-photo-btn" data-wall-photo="${esc(item.id)}" aria-label="Preview ${esc(item.caption)}">
           <img src="${esc(item.image)}" alt="${esc(item.caption)}" loading="lazy" />
         </button>
@@ -319,9 +321,11 @@ function itemHtml(item, user) {
   const name = author?.name || item.authorLabel || 'Anonymous';
   const dept = author?.dept || 'Batch';
   const canDelete = item.isLive && (item.mine || user?.isAdmin);
+  const canEdit = item.isLive && Boolean(user?.isAdmin);
   return `
     <article class="note note-post tone-${item.tone} ${to ? 'has-to' : ''}" style="--rot:${rot}deg" data-post-id="${esc(item.id)}">
       <span class="pin" aria-hidden="true"></span>
+      ${canEdit ? `<button type="button" class="note-edit" data-edit-post="${esc(item.id)}" title="Edit memoir (admin)" aria-label="Edit this memoir">✎</button>` : ''}
       ${canDelete ? `<button type="button" class="note-del" data-del-post="${esc(item.id)}" title="${item.mine ? 'Delete your memoir' : 'Delete (admin)'}" aria-label="Delete this memoir">✕</button>` : ''}
       ${to ? `<button type="button" class="to-ribbon" data-open-student="${to.id}" title="Open ${esc(to.name)}’s datasheet">To ${esc(to.name.split(' ')[0])}</button>` : ''}
       <p class="note-text ${sizeClass(item.body)}">${item.visibility === 'batch' ? '🔒 ' : ''}${esc(item.body)}</p>
@@ -515,8 +519,9 @@ function draw(root, list, query) {
       btn.disabled = true;
       try {
         let photoUrl = null;
+        let uploadedPhoto = null;
         if (chosenFile) {
-          const uploaded = await uploadPhoto({
+          uploadedPhoto = await uploadPhoto({
             file: chosenFile,
             title: body.trim().slice(0, 80) || 'Wall Polaroid',
             caption: body.trim().slice(0, 280),
@@ -524,16 +529,23 @@ function draw(root, list, query) {
             subjectRoll: toRoll,
             visibility,
           });
-          photoUrl = uploaded.src;
+          photoUrl = uploadedPhoto.url || uploadedPhoto.src;
         }
-        await addPost({
-          body,
-          tone: Number(fd.get('tone')) || 0,
-          toRoll,
-          authorName: String(fd.get('author') || ''),
-          photoUrl,
-          visibility,
-        });
+        try {
+          await addPost({
+            body,
+            tone: Number(fd.get('tone')) || 0,
+            toRoll,
+            authorName: String(fd.get('author') || ''),
+            photoUrl,
+            visibility,
+          });
+        } catch (postErr) {
+          if (uploadedPhoto) {
+            try { await deletePhoto(uploadedPhoto); } catch { /* ignore */ }
+          }
+          throw postErr;
+        }
         ui.composerOpen = false;
         redraw();
       } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
@@ -581,6 +593,11 @@ function draw(root, list, query) {
     const del = t.closest('[data-del-post]');
     if (del && window.confirm('Delete this memoir? This can’t be undone.')) {
       try { await removePost(del.dataset.delPost); } catch (ex) { window.alert(ex.message); }
+      return;
+    }
+    const edit = t.closest('[data-edit-post]');
+    if (edit) {
+      openWallEditModal(edit.dataset.editPost);
     }
   });
 
@@ -588,6 +605,95 @@ function draw(root, list, query) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-quick-compose]')) {
       e.preventDefault();
       e.target.click();
+    }
+  });
+}
+
+function openWallEditModal(postId) {
+  const post = wallPosts().find((p) => p.id === postId);
+  if (!post) return;
+  const toStu = post.toRoll ? byRoll(post.toRoll) : null;
+  const host = $('#wall-edit-root') ?? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'wall-edit-root' });
+
+  host.innerHTML = `
+    <div class="backdrop auth-backdrop" data-we-close>
+      <form class="auth-card" id="wall-edit-form" role="dialog" aria-modal="true" aria-labelledby="we-title">
+        <button type="button" class="close" data-we-close aria-label="Close">✕</button>
+        <h3 id="we-title">Edit Wall Post (Admin)</h3>
+        <p class="auth-sub">Author: <b>${esc(byRoll(post.authorRoll)?.name || post.authorRoll || 'Unknown')}</b> (${esc(post.authorRoll || 'LOCAL')})</p>
+
+        <label for="we-body">Message / Caption *</label>
+        <textarea id="we-body" name="body" rows="3" maxlength="400" required>${esc(post.body)}</textarea>
+
+        <label for="we-to">To Classmate (optional)</label>
+        <input id="we-to" name="to" list="we-to-list" autocomplete="off" value="${toStu ? esc(`${toStu.name} · ${toStu.roll}`) : ''}" placeholder="Leave blank or pick a classmate..." />
+        <datalist id="we-to-list">${students.map((s) => `<option value="${esc(s.name)} · ${esc(s.roll)}"></option>`).join('')}</datalist>
+
+        <div class="pe-grid">
+          <div>
+            <label for="we-vis">Visibility</label>
+            <select id="we-vis" name="visibility">
+              <option value="public" ${post.visibility !== 'batch' ? 'selected' : ''}>🌐 Public</option>
+              <option value="batch" ${post.visibility === 'batch' ? 'selected' : ''}>🔒 Batch 2081 Only</option>
+            </select>
+          </div>
+          <div>
+            <label for="we-tone">Sticky Tone</label>
+            <select id="we-tone" name="tone">
+              ${[0, 1, 2, 3].map((i) => `<option value="${i}" ${Number(post.tone) === i ? 'selected' : ''}>Colour ${i + 1}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        ${post.rawPhotoUrl ? `
+          <label style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+            <input type="checkbox" name="removePhoto" style="width:auto;" />
+            <span>Remove attached photo from this wall post</span>
+          </label>` : ''}
+
+        <p class="form-error" id="we-err" role="alert"></p>
+        <div class="hub-modal-actions">
+          <button type="button" class="btn" data-we-close>Cancel</button>
+          <button type="submit" class="btn primary">Save Changes</button>
+        </div>
+      </form>
+    </div>`;
+
+  const close = () => { host.innerHTML = ''; };
+  host.querySelectorAll('[data-we-close]').forEach((el) =>
+    el.addEventListener('click', (e) => { if (e.target === el || el.tagName === 'BUTTON') close(); })
+  );
+
+  $('#wall-edit-form', host)?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = $('#we-err', host);
+    const btn = e.currentTarget.querySelector('.primary');
+    const fd = new FormData(e.currentTarget);
+    errEl.textContent = '';
+
+    let toRoll = null;
+    const toRaw = String(fd.get('to') || '').trim();
+    if (toRaw) {
+      const m = toRaw.match(/ACE081[A-Z]{3}\d{3}/i);
+      const s = m ? byRoll(m[0]) : students.find((x) => x.name.toLowerCase() === toRaw.toLowerCase());
+      if (!s) { errEl.textContent = 'Pick a classmate from the list, or clear that box.'; return; }
+      toRoll = s.roll;
+    }
+
+    btn.disabled = true;
+    try {
+      const patch = {
+        body: String(fd.get('body') || ''),
+        toRoll,
+        visibility: String(fd.get('visibility') || 'public'),
+        tone: Number(fd.get('tone')) || 0,
+      };
+      if (fd.get('removePhoto') === 'on') patch.photoUrl = null;
+      await updatePost(post.id, patch);
+      close();
+    } catch (ex) {
+      errEl.textContent = ex.message;
+      btn.disabled = false;
     }
   });
 }

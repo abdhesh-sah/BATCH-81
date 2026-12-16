@@ -53,6 +53,8 @@
 .note-text.is-long { font-size: 22px; line-height: 1.22; }
 
 .note-write, .note-del { position: absolute; top: 8px; right: 10px; padding: 3px 9px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.65); color: var(--muted); font-family: var(--f-mono); font-size: 10.5px; opacity: 0.85; transition: background 0.15s, color 0.15s, opacity 0.15s; }
+.note-edit { position: absolute; top: 8px; right: 40px; padding: 3px 9px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.65); color: var(--muted); font-family: var(--f-mono); font-size: 10.5px; opacity: 0.85; transition: background 0.15s, color 0.15s, opacity 0.15s; }
+.note-edit:hover, .note-edit:focus-visible { background: var(--teal); color: #fff; opacity: 1; }
 .note-write:hover, .note-write:focus-visible { background: var(--teal); color: #fff; opacity: 1; }
 .note-del:hover { background: var(--copper); color: #fff; opacity: 1; }
 
