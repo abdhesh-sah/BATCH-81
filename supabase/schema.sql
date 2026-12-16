@@ -247,7 +247,8 @@ begin
   values (new.user_id, new.author_roll, 'wall_post', new.id::text)
   on conflict (action, ref_id) where ref_id is not null do nothing;
   return new;
-end; $$;
+end;
+$$;
 drop trigger if exists wall_posts_limit on public.wall_posts;
 create trigger wall_posts_limit before insert on public.wall_posts
   for each row execute function public.limit_posts();
@@ -267,7 +268,8 @@ begin
   values (new.user_id, new.owner_roll, 'photo', new.id::text)
   on conflict (action, ref_id) where ref_id is not null do nothing;
   return new;
-end; $$;
+end;
+$$;
 drop trigger if exists photos_daily_limit on public.photos;
 create trigger photos_daily_limit before insert on public.photos
   for each row execute function public.limit_photos();
@@ -420,7 +422,8 @@ begin
   values (null, v_roll, 'storage_upload', new.id::text)
   on conflict (action, ref_id) where ref_id is not null do nothing;
   return new;
-end; $$;
+end;
+$$;
 
 create or replace function public.uploads_today()
 returns bigint language sql stable security definer set search_path = public as $$
