@@ -108,7 +108,7 @@ export const YearbookHTML = (s, dim) => `
   <button class="Yearbook${dim ? ' dim' : ''}" data-id="${s.id}" aria-label="Open ${esc(s.name)}">
     <span class="Yearbook-avatar">${avatarImg(s)}</span>
     <span class="Yearbook-name">${esc(s.name)}</span>
-    <span class="Yearbook-tag ${s.dept === 'INFO' ? 'info' : 'BEI'}">[${s.dept}]</span>
+    <span class="Yearbook-tag ${s.dept === 'INFO' ? 'info' : 'BEI'}">[${esc(s.dept)}]</span>
   </button>`;
 
 export function bindYearbooks(root) {

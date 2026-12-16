@@ -27,7 +27,94 @@ create unique index if not exists daily_usage_log_backfill_uidx
 alter table public.daily_usage_log enable row level security;
 revoke all on public.daily_usage_log from anon, authenticated;
 
--- 2) Idempotent backfill of the last 24 hours from live rows
+-- 2) Link any legacy trigger-logged rows (ref_id is null) 1-to-1, then backfill missing rows
+with unlogged_posts as (
+  select w.id::text as ref_id, w.user_id, w.created_at,
+         row_number() over (partition by w.user_id, w.created_at order by w.id) as rn
+  from public.wall_posts w
+  where w.created_at > now() - interval '1 day'
+    and not exists (
+      select 1 from public.daily_usage_log l
+      where l.action = 'wall_post' and l.ref_id = w.id::text
+    )
+),
+unlinked_logs as (
+  select l.id as log_id, l.user_id, l.created_at,
+         row_number() over (partition by l.user_id, l.created_at order by l.id) as rn
+  from public.daily_usage_log l
+  where l.action = 'wall_post'
+    and l.ref_id is null
+    and l.created_at > now() - interval '1 day'
+)
+update public.daily_usage_log l
+set ref_id = p.ref_id
+from unlogged_posts p
+join unlinked_logs ul
+  on ul.user_id = p.user_id
+ and ul.created_at = p.created_at
+ and ul.rn = p.rn
+where l.id = ul.log_id;
+
+with unlogged_photos as (
+  select p.id::text as ref_id, p.user_id, p.created_at,
+         row_number() over (partition by p.user_id, p.created_at order by p.id) as rn
+  from public.photos p
+  where p.created_at > now() - interval '1 day'
+    and not exists (
+      select 1 from public.daily_usage_log l
+      where l.action = 'photo' and l.ref_id = p.id::text
+    )
+),
+unlinked_logs as (
+  select l.id as log_id, l.user_id, l.created_at,
+         row_number() over (partition by l.user_id, l.created_at order by l.id) as rn
+  from public.daily_usage_log l
+  where l.action = 'photo'
+    and l.ref_id is null
+    and l.created_at > now() - interval '1 day'
+)
+update public.daily_usage_log l
+set ref_id = p.ref_id
+from unlogged_photos p
+join unlinked_logs ul
+  on ul.user_id = p.user_id
+ and ul.created_at = p.created_at
+ and ul.rn = p.rn
+where l.id = ul.log_id;
+
+with unlogged_uploads as (
+  select o.id::text as ref_id,
+         upper(nullif((storage.foldername(o.name))[1], '')) as roll,
+         o.created_at,
+         row_number() over (
+           partition by upper(nullif((storage.foldername(o.name))[1], '')), o.created_at
+           order by o.id
+         ) as rn
+  from storage.objects o
+  where o.bucket_id = 'batch-photos'
+    and o.created_at > now() - interval '1 day'
+    and not exists (
+      select 1 from public.daily_usage_log l
+      where l.action = 'storage_upload' and l.ref_id = o.id::text
+    )
+),
+unlinked_logs as (
+  select l.id as log_id, l.roll, l.created_at,
+         row_number() over (partition by l.roll, l.created_at order by l.id) as rn
+  from public.daily_usage_log l
+  where l.action = 'storage_upload'
+    and l.ref_id is null
+    and l.created_at > now() - interval '1 day'
+)
+update public.daily_usage_log l
+set ref_id = u.ref_id
+from unlogged_uploads u
+join unlinked_logs ul
+  on ul.roll is not distinct from u.roll
+ and ul.created_at = u.created_at
+ and ul.rn = u.rn
+where l.id = ul.log_id;
+
 insert into public.daily_usage_log (user_id, roll, action, ref_id, created_at)
 select user_id, author_roll, 'wall_post', id::text, created_at
 from public.wall_posts
@@ -62,8 +149,10 @@ begin
     raise exception 'Daily post limit reached (20). Please try again tomorrow.';
   end if;
 
-  insert into public.daily_usage_log (user_id, roll, action)
-  values (new.user_id, new.author_roll, 'wall_post');
+  new.id := coalesce(new.id, gen_random_uuid());
+  insert into public.daily_usage_log (user_id, roll, action, ref_id)
+  values (new.user_id, new.author_roll, 'wall_post', new.id::text)
+  on conflict (action, ref_id) where ref_id is not null do nothing;
   return new;
 end;
 $$;
@@ -87,8 +176,10 @@ begin
     raise exception 'Daily photo upload limit reached (30). Please try again tomorrow.';
   end if;
 
-  insert into public.daily_usage_log (user_id, roll, action)
-  values (new.user_id, new.owner_roll, 'photo');
+  new.id := coalesce(new.id, gen_random_uuid());
+  insert into public.daily_usage_log (user_id, roll, action, ref_id)
+  values (new.user_id, new.owner_roll, 'photo', new.id::text)
+  on conflict (action, ref_id) where ref_id is not null do nothing;
   return new;
 end;
 $$;
@@ -113,8 +204,9 @@ begin
   end if;
 
   v_roll := upper(nullif((storage.foldername(new.name))[1], ''));
-  insert into public.daily_usage_log (user_id, roll, action)
-  values (null, v_roll, 'storage_upload');
+  insert into public.daily_usage_log (user_id, roll, action, ref_id)
+  values (null, v_roll, 'storage_upload', new.id::text)
+  on conflict (action, ref_id) where ref_id is not null do nothing;
   return new;
 end;
 $$;

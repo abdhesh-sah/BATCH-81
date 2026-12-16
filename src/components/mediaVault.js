@@ -108,7 +108,7 @@ function deptPillsHtml(list, allPhotosCount) {
     depts
       .map(
         (d) =>
-          `<button type="button" class="vault-pill ${vaultState.dept === d ? 'active' : ''}" data-vault-dept="${d}">${esc(d)} (${counts.get(d)})</button>`
+          `<button type="button" class="vault-pill ${vaultState.dept === d ? 'active' : ''}" data-vault-dept="${esc(d)}">${esc(d)} (${counts.get(d)})</button>`
       )
       .join('')
   );
@@ -419,7 +419,7 @@ export function renderMedia(root, list = students) {
         const thumbs = items.slice(0, 3);
         return `
           <article class="vault-album-card ${items.length === 0 ? 'is-empty' : ''}">
-            <button type="button" class="vault-album-btn" data-open-album="${alb.id}" ${items.length === 0 ? 'disabled' : ''}>
+            <button type="button" class="vault-album-btn" data-open-album="${esc(alb.id)}" ${items.length === 0 ? 'disabled' : ''}>
               <div class="vault-album-mosaic">
                 ${
                   thumbs.length
@@ -521,7 +521,7 @@ export function renderMedia(root, list = students) {
               <div class="vault-cat-pills" role="group" aria-label="Filter by memory tag">
                 ${TAG_LIST.map(
                   (t) =>
-                    `<button type="button" class="vault-tag-pill ${vaultState.tag === t ? 'active' : ''}" data-vault-tag="${t}">${t === 'all' ? 'All Tags' : esc(t)}</button>`
+                    `<button type="button" class="vault-tag-pill ${vaultState.tag === t ? 'active' : ''}" data-vault-tag="${esc(t)}">${t === 'all' ? 'All Tags' : esc(t)}</button>`
                 ).join('')}
               </div>
               ${

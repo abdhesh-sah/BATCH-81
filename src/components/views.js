@@ -160,7 +160,7 @@ function classroomCardHtml(dept, allInDept, matchedCount, hasQuery, isCollage) {
     </div>` : '';
 
   return `
-    <article class="cr-card cr-${meta.accent} ${isCollage ? 'is-collage' : 'is-grid'}" data-enter-room="${dept}" tabindex="0" role="button" aria-label="Enter ${esc(dept)} ${esc(deptName(dept))} classroom (${allInDept.length} students)">
+    <article class="cr-card cr-${esc(meta.accent)} ${isCollage ? 'is-collage' : 'is-grid'}" data-enter-room="${esc(dept)}" tabindex="0" role="button" aria-label="Enter ${esc(dept)} ${esc(deptName(dept))} classroom (${allInDept.length} students)">
       <div class="cr-card-body">
         <div class="cr-card-top">
           <span class="cr-room-code">${esc(meta.room)}</span>
@@ -225,7 +225,7 @@ export function renderRoster(root, list = students, query = '') {
           <p class="cr-summary">${DEPT_ORDER.length} Classrooms · ${students.length} Students · ${CONFIG.benches.length} Benches · Countless Memories</p>
           <div class="cr-dept-pills" role="group" aria-label="Filter classrooms by department">
             <button type="button" class="cr-pill ${ui.filterDept === 'all' ? 'active' : ''}" data-cr-dept="all">All Departments</button>
-            ${DEPT_ORDER.map((d) => `<button type="button" class="cr-pill ${ui.filterDept === d ? 'active' : ''}" data-cr-dept="${d}">${d}</button>`).join('')}
+            ${DEPT_ORDER.map((d) => `<button type="button" class="cr-pill ${ui.filterDept === d ? 'active' : ''}" data-cr-dept="${esc(d)}">${esc(d)}</button>`).join('')}
           </div>
           <div class="cr-view-toggle" role="group" aria-label="Classroom layout">
             <button type="button" class="cr-toggle-btn ${!isCollage ? 'active' : ''}" data-cr-layout="grid">⊞ Grid View</button>
@@ -404,7 +404,7 @@ export function renderRoster(root, list = students, query = '') {
       <div class="cr-topbar">
         <button type="button" class="btn cr-back-btn" data-exit-room>← All Classrooms</button>
         <div class="cr-switchers" role="group" aria-label="Switch classroom">
-          ${DEPT_ORDER.map((d) => `<button type="button" class="cr-pill ${d === dept ? 'active' : ''}" data-switch-room="${d}">${d}</button>`).join('')}
+          ${DEPT_ORDER.map((d) => `<button type="button" class="cr-pill ${d === dept ? 'active' : ''}" data-switch-room="${esc(d)}">${esc(d)}</button>`).join('')}
         </div>
       </div>
 

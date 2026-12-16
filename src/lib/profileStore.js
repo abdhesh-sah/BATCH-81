@@ -90,7 +90,7 @@ export async function uploadAvatarPhoto(file, roll) {
   const path = `${targetRoll}/avatars/${crypto.randomUUID?.() || Date.now()}.${compressed.ext}`;
   const { error: upErr } = await client.storage.from('batch-photos').upload(path, compressed.blob, {
     contentType: compressed.mimeType,
-    upsert: true,
+    upsert: false,
   });
   if (upErr) {
     throw new Error(friendlyStorageError(upErr, MAX_UPLOAD_BYTES, 'Could not upload avatar photo.'));
@@ -102,9 +102,13 @@ export async function uploadAvatarPhoto(file, roll) {
 
 export async function cleanupUnusedAvatar(avatarUrl, roll) {
   if (!REMOTE || !avatarUrl || !roll) return;
-  const client = await getClient();
-  const targetRoll = String(roll).trim().toUpperCase();
-  await removeStorageFileIfUnused(client, avatarUrl, targetRoll);
+  try {
+    const client = await getClient();
+    const targetRoll = String(roll).trim().toUpperCase();
+    await removeStorageFileIfUnused(client, avatarUrl, targetRoll);
+  } catch (cleanupErr) {
+    console.warn('Could not clean up unused avatar file:', cleanupErr);
+  }
 }
 
 export async function saveProfile(patch) {
@@ -156,7 +160,11 @@ export async function saveProfile(patch) {
     applyProfileOverrides([...liveRows.values()]);
 
     if (previousRawAvatar && extractStoragePath(previousRawAvatar) !== extractStoragePath(nextRawAvatar)) {
-      await removeStorageFileIfUnused(client, previousRawAvatar, roll, { excludeProfileRoll: roll });
+      try {
+        await removeStorageFileIfUnused(client, previousRawAvatar, roll, { excludeProfileRoll: roll });
+      } catch (cleanupErr) {
+        console.warn('Could not remove old avatar file after saving profile:', cleanupErr);
+      }
     }
   } else {
     const localRow = { id: row.roll, ...row, raw_avatar_url: nextRawAvatar, resolved_avatar_url: nextRawAvatar };
@@ -210,6 +218,10 @@ export async function deleteProfileOverride(roll) {
 
   const deletedAvatar = data[0]?.avatar_url;
   if (deletedAvatar && extractStoragePath(deletedAvatar)) {
-    await removeStorageFileIfUnused(client, deletedAvatar, targetRoll, { excludeProfileRoll: targetRoll });
+    try {
+      await removeStorageFileIfUnused(client, deletedAvatar, targetRoll, { excludeProfileRoll: targetRoll });
+    } catch (cleanupErr) {
+      console.warn('Could not remove avatar file after resetting profile:', cleanupErr);
+    }
   }
 }

@@ -96,20 +96,63 @@ export function invalidateSignedUrl(pathOrUrl) {
   if (path) signedUrlCache.delete(path);
 }
 
-// Deletes the file, then its row. Works for the owner and for admin.
+async function removeStorageObjectBestEffort(supabase, storagePath, context = 'storage cleanup') {
+  try {
+    const { data, error } = await supabase.storage.from(BUCKET).remove([storagePath]);
+    invalidateSignedUrl(storagePath);
+    if (error) {
+      console.warn(`${context} failed for "${storagePath}":`, error);
+      return false;
+    }
+    if (!data || data.length === 0) {
+      console.warn(`${context} returned empty data (nothing deleted) for "${storagePath}".`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    invalidateSignedUrl(storagePath);
+    console.warn(`${context} threw for "${storagePath}":`, err);
+    return false;
+  }
+}
+
+/**
+ * Check whether any wall_posts or student_profiles row (optionally excluding IDs)
+ * still references a storagePath.
+ */
+export async function isStoragePathReferencedOutsidePhotos(
+  supabase,
+  storagePath,
+  { excludeWallPostId = null, excludeProfileRoll = null } = {}
+) {
+  if (!storagePath || !supabase) return false;
+  const escapedPath = storagePath.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+  let wallQuery = supabase.from('wall_posts').select('id').ilike('photo_url', `%/${BUCKET}/${escapedPath}%`).limit(1);
+  if (excludeWallPostId) wallQuery = wallQuery.neq('id', excludeWallPostId);
+  const wallRes = await wallQuery;
+  if (wallRes.error) throw wallRes.error;
+  if (wallRes.data?.length) return true;
+
+  let profQuery = supabase.from('student_profiles').select('roll').ilike('avatar_url', `%/${BUCKET}/${escapedPath}%`).limit(1);
+  if (excludeProfileRoll) profQuery = profQuery.neq('roll', excludeProfileRoll.toUpperCase());
+  const profRes = await profQuery;
+  if (profRes.error) throw profRes.error;
+  return Boolean(profRes.data?.length);
+}
+
+// Deletes the row, then best-effort removes its file. Works for the owner and for admin.
 export async function deletePhoto(supabase, photo) {
   const storagePath = photo?.storage_path || photo?.storagePath || extractStoragePath(photo?.url || photo?.src);
   const ownerRoll = photo?.owner_roll || photo?.ownerRoll;
   if (!storagePath) throw new Error('Missing storage path for photo.');
   assertOwnedFolder(storagePath, ownerRoll);
 
-  const file = await supabase.storage.from(BUCKET).remove([storagePath]);
-  if (file.error) throw file.error;
-  invalidateSignedUrl(storagePath);
-
   const row = await supabase.from('photos').delete().eq('id', photo.id).select('id');
   if (row.error) throw row.error;
   if (!row.data || row.data.length === 0) throw new Error('Not allowed to delete this photo');
+
+  await removeStorageObjectBestEffort(supabase, storagePath, 'Storage file removal after photo delete');
 }
 
 /**
@@ -127,30 +170,19 @@ export async function removeStorageFileIfUnused(
 
   assertOwnedFolder(storagePath, expectedRoll);
 
-  const escapedPath = storagePath.replace(/[\\%_]/g, (c) => `\\${c}`);
-
   let photosQuery = supabase.from('photos').select('id').eq('storage_path', storagePath).limit(1);
   if (excludePhotoId) photosQuery = photosQuery.neq('id', excludePhotoId);
   const photosRes = await photosQuery;
   if (photosRes.error) throw photosRes.error;
   if (photosRes.data?.length) return false;
 
-  let wallQuery = supabase.from('wall_posts').select('id').ilike('photo_url', `%/${BUCKET}/${escapedPath}%`).limit(1);
-  if (excludeWallPostId) wallQuery = wallQuery.neq('id', excludeWallPostId);
-  const wallRes = await wallQuery;
-  if (wallRes.error) throw wallRes.error;
-  if (wallRes.data?.length) return false;
+  const usedElsewhere = await isStoragePathReferencedOutsidePhotos(supabase, storagePath, {
+    excludeWallPostId,
+    excludeProfileRoll,
+  });
+  if (usedElsewhere) return false;
 
-  let profQuery = supabase.from('student_profiles').select('roll').ilike('avatar_url', `%/${BUCKET}/${escapedPath}%`).limit(1);
-  if (excludeProfileRoll) profQuery = profQuery.neq('roll', excludeProfileRoll.toUpperCase());
-  const profRes = await profQuery;
-  if (profRes.error) throw profRes.error;
-  if (profRes.data?.length) return false;
-
-  const { error: rmErr } = await supabase.storage.from(BUCKET).remove([storagePath]);
-  if (rmErr) throw rmErr;
-  invalidateSignedUrl(storagePath);
-  return true;
+  return removeStorageObjectBestEffort(supabase, storagePath, 'Unused storage file removal');
 }
 
 /** Placeholder SVG data URI for photos that cannot be signed (e.g. restricted or missing). */

@@ -41,7 +41,7 @@ export function renderModal() {
         <div class="ds-photo">
           <svg viewBox="0 0 200 200" class="ring" aria-hidden="true"><circle cx="100" cy="100" r="84" class="ring-a"/><g class="ring-t">${ticks}</g><path d="M4 100h20M176 100h20" class="ring-pulse"/></svg>
           <button class="ds-avatar" data-act="avatar" aria-label="Preview profile photo of ${esc(s.name)}">${avatarImg(s)}</button>
-          <span class="ds-id">ID: ${datasheetId(s)}</span>
+          <span class="ds-id">ID: ${esc(datasheetId(s))}</span>
         </div>
         <div class="ds-info">
           <h3 id="ds-name">${esc(s.name.toUpperCase())}</h3>

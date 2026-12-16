@@ -336,7 +336,7 @@ function itemHtml(item, user) {
           <small>${esc(author ? `${author.roll} · ` : '')}${esc(formatDate(item.at))}</small>
         </span>
         <span class="wall-note-reacts">
-          ${(item.badges || []).map((b) => `<span class="wall-emoji-badge" aria-hidden="true">${b}</span>`).join('')}
+          ${(item.badges || []).map((b) => `<span class="wall-emoji-badge" aria-hidden="true">${esc(b)}</span>`).join('')}
           ${reactionBtnHtml(item)}
           ${item.isLive ? `<span class="stamp">${esc(dept === 'Batch' ? CONFIG.batch : dept)}</span>` : ''}
         </span>
@@ -494,7 +494,7 @@ function draw(root, list, query) {
       chosenFile = file;
       previewObjectUrl = URL.createObjectURL(chosenFile);
       photoPreview.hidden = false;
-      photoPreview.innerHTML = `<img src="${previewObjectUrl}" alt="Attachment preview" /><span>${esc(chosenFile.name)} (${formatBytes(chosenFile.size)})</span><button type="button" class="btn" data-clear-wall-photo>Remove</button>`;
+      photoPreview.innerHTML = `<img src="${esc(previewObjectUrl)}" alt="Attachment preview" /><span>${esc(chosenFile.name)} (${formatBytes(chosenFile.size)})</span><button type="button" class="btn" data-clear-wall-photo>Remove</button>`;
       photoPreview.querySelector('[data-clear-wall-photo]')?.addEventListener('click', clearWallPreview);
     });
 

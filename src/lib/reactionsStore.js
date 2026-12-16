@@ -108,26 +108,37 @@ export async function toggleReaction(type, id, kind = 'heart') {
   if (REMOTE && user) {
     const mk = `${k}:${kind}`;
     const active = remoteMine.has(mk);
+    const prevCount = remoteCounts.get(k);
     if (active) {
       remoteMine.delete(mk);
-      if (kind === 'heart') remoteCounts.set(k, Math.max(0, (remoteCounts.get(k) || 1) - 1));
+      if (kind === 'heart') remoteCounts.set(k, Math.max(0, (prevCount || 1) - 1));
     } else {
       remoteMine.add(mk);
-      if (kind === 'heart') remoteCounts.set(k, (remoteCounts.get(k) || 0) + 1);
+      if (kind === 'heart') remoteCounts.set(k, (prevCount || 0) + 1);
     }
     emit();
+    let failed = false;
     try {
       const client = await getClient();
-      if (active) {
-        await client.from('reactions').delete().match({ user_id: user.id, target_type: type, target_id: String(id), kind });
-      } else {
-        await client.from('reactions').upsert(
-          { user_id: user.id, target_type: type, target_id: String(id), kind },
-          { onConflict: 'user_id,target_type,target_id,kind' }
-        );
+      const res = active
+        ? await client.from('reactions').delete().match({ user_id: user.id, target_type: type, target_id: String(id), kind })
+        : await client.from('reactions').upsert(
+            { user_id: user.id, target_type: type, target_id: String(id), kind },
+            { onConflict: 'user_id,target_type,target_id,kind', ignoreDuplicates: true }
+          );
+      if (res?.error) throw res.error;
+    } catch (err) {
+      failed = true;
+      console.warn('Could not sync reaction; reverting optimistic state:', err?.message || err);
+      if (active) remoteMine.add(mk);
+      else remoteMine.delete(mk);
+      if (kind === 'heart') {
+        if (prevCount === undefined) remoteCounts.delete(k);
+        else remoteCounts.set(k, prevCount);
       }
-    } catch { /* keep optimistic state */ }
-    return !active;
+      emit();
+    }
+    return failed ? active : !active;
   }
 
   const targetSet = kind === 'bookmark' ? localMap.bookmarks : localMap.hearts;

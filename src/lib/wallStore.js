@@ -2,10 +2,13 @@
 //  - Login mode (Supabase keys present): shared database — public + batch-only read, members-only write, optional photo polaroids.
 //  - Local mode (no keys): saved in this browser only.
 import { getState } from '../state.js';
+import { evictPhotoCache, syncPhotoVisibilityCache } from './photoStore.js';
 import {
+  deletePhoto,
   extractStoragePath,
+  folderRollOfPath,
+  isStoragePathReferencedOutsidePhotos,
   placeholderPhotoUrl,
-  removeStorageFileIfUnused,
   tryResolveSignedUrl,
 } from './storageHelpers.js';
 import { getClient, REMOTE } from './supabase.js';
@@ -144,6 +147,56 @@ export async function addPost({ body, tone = 0, toRoll = null, authorName = '', 
   cache = [p, ...cache]; emit(); return p;
 }
 
+async function findAuthorOwnedLinkedPhotos(client, photoUrl, authorRoll) {
+  const storagePath = extractStoragePath(photoUrl);
+  const expectedRoll = String(authorRoll || '').trim().toUpperCase();
+  if (!storagePath || !expectedRoll) return { storagePath: null, rows: [] };
+  if (folderRollOfPath(storagePath) !== expectedRoll) {
+    return { storagePath, rows: [] };
+  }
+  const { data, error: photoErr } = await client
+    .from('photos')
+    .select('id,owner_roll,storage_path,url,visibility')
+    .eq('storage_path', storagePath);
+  if (photoErr) throw photoErr;
+  const rows = (data || []).filter(
+    (r) =>
+      folderRollOfPath(r.storage_path) === expectedRoll &&
+      String(r.owner_roll || '').trim().toUpperCase() === expectedRoll
+  );
+  return { storagePath, rows };
+}
+
+async function rollbackPhotosVisibility(client, prevRows) {
+  for (const row of prevRows) {
+    try {
+      await client.from('photos').update({ visibility: row.visibility }).eq('id', row.id);
+    } catch (rbErr) {
+      console.warn('Could not roll back photo visibility:', row.id, rbErr);
+    }
+  }
+}
+
+async function deleteLinkedWallPhotoIfUnused(client, photoUrl, authorRoll, wallPostId) {
+  try {
+    const { storagePath, rows } = await findAuthorOwnedLinkedPhotos(client, photoUrl, authorRoll);
+    if (!storagePath || !rows.length) return;
+    const usedElsewhere = await isStoragePathReferencedOutsidePhotos(client, storagePath, {
+      excludeWallPostId: wallPostId,
+    });
+    if (usedElsewhere) return;
+
+    const deletedIds = [];
+    for (const row of rows) {
+      await deletePhoto(client, row);
+      deletedIds.push(row.id);
+    }
+    evictPhotoCache(deletedIds);
+  } catch (cleanupErr) {
+    console.warn('Linked wall photo cleanup failed:', cleanupErr);
+  }
+}
+
 export async function updatePost(id, patch) {
   const existing = cache.find((p) => p.id === id);
   if (!existing) throw new Error('Wall post not found.');
@@ -169,16 +222,63 @@ export async function updatePost(id, patch) {
   if (!user) throw new Error('Please sign in first.');
   const client = await getClient();
   const payload = { body, tone, to_roll: toRoll, visibility: vis, photo_url: nextRawPhotoUrl };
-  const res = await client.from('wall_posts').update(payload).eq('id', id).select(COLS_EXT);
-  if (res.error) throw new Error(friendlyDb(res.error));
-  if (!res.data || res.data.length === 0) throw new Error('Not allowed to update this post (0 rows affected).');
+
+  const oldStoragePath = extractStoragePath(existing.rawPhotoUrl);
+  const nextStoragePath = extractStoragePath(nextRawPhotoUrl);
+  const visChanged = vis !== existing.visibility;
+  let linkedPhotos = [];
+  if (visChanged && nextRawPhotoUrl && nextStoragePath) {
+    const found = await findAuthorOwnedLinkedPhotos(client, nextRawPhotoUrl, existing.authorRoll);
+    linkedPhotos = found.rows;
+  }
+
+  const idsToSync = linkedPhotos.filter((r) => r.visibility !== vis).map((r) => r.id);
+  let res;
+
+  if (idsToSync.length && vis === 'batch') {
+    const { data: phData, error: phErr } = await client
+      .from('photos')
+      .update({ visibility: vis })
+      .in('id', idsToSync)
+      .select('id');
+    if (phErr || !phData || phData.length !== idsToSync.length) {
+      await rollbackPhotosVisibility(client, linkedPhotos);
+      throw new Error(friendlyDb(phErr || new Error('Could not update linked photo visibility.')));
+    }
+
+    res = await client.from('wall_posts').update(payload).eq('id', id).select(COLS_EXT);
+    if (res.error || !res.data || res.data.length === 0) {
+      await rollbackPhotosVisibility(client, linkedPhotos);
+      if (res.error) throw new Error(friendlyDb(res.error));
+      throw new Error('Not allowed to update this post (0 rows affected).');
+    }
+    syncPhotoVisibilityCache(idsToSync, vis);
+  } else {
+    res = await client.from('wall_posts').update(payload).eq('id', id).select(COLS_EXT);
+    if (res.error) throw new Error(friendlyDb(res.error));
+    if (!res.data || res.data.length === 0) throw new Error('Not allowed to update this post (0 rows affected).');
+
+    if (idsToSync.length) {
+      const { data: phData, error: phErr } = await client
+        .from('photos')
+        .update({ visibility: vis })
+        .in('id', idsToSync)
+        .select('id');
+      if (phErr || !phData || phData.length !== idsToSync.length) {
+        await client.from('wall_posts').update({ visibility: existing.visibility }).eq('id', id);
+        await rollbackPhotosVisibility(client, linkedPhotos);
+        throw new Error(friendlyDb(phErr || new Error('Could not update linked photo visibility.')));
+      }
+      syncPhotoVisibilityCache(idsToSync, vis);
+    }
+  }
 
   const updated = await hydratePostRow(client, res.data[0], user.id);
   cache = cache.map((p) => (p.id === id ? updated : p));
   emit();
 
-  if (existing.rawPhotoUrl && extractStoragePath(existing.rawPhotoUrl) !== extractStoragePath(nextRawPhotoUrl)) {
-    await removeStorageFileIfUnused(client, existing.rawPhotoUrl, existing.authorRoll, { excludeWallPostId: id });
+  if (oldStoragePath && oldStoragePath !== nextStoragePath) {
+    await deleteLinkedWallPhotoIfUnused(client, existing.rawPhotoUrl, existing.authorRoll, id);
   }
   return updated;
 }
@@ -197,6 +297,6 @@ export async function removePost(id) {
   const photoRef = row?.photo_url || existing?.rawPhotoUrl;
   const ownerRoll = row?.author_roll || existing?.authorRoll;
   if (photoRef && extractStoragePath(photoRef)) {
-    await removeStorageFileIfUnused(client, photoRef, ownerRoll, { excludeWallPostId: id });
+    await deleteLinkedWallPhotoIfUnused(client, photoRef, ownerRoll, id);
   }
 }

@@ -79,7 +79,7 @@ function buildPills(list, activeDept) {
       .map((d) => {
         const short = DEPT_META[d]?.short;
         const label = short ? `${d} (${short})` : d;
-        return `<button type="button" class="yb-pill ${activeDept === d ? 'active' : ''}" data-yb-dept="${d}">${esc(label)}</button>`;
+        return `<button type="button" class="yb-pill ${activeDept === d ? 'active' : ''}" data-yb-dept="${esc(d)}">${esc(label)}</button>`;
       })
       .join('')
   );

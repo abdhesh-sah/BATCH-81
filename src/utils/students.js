@@ -16,8 +16,8 @@ export function deptFilterPills(list, activeDept = 'all', attr = 'data-dept') {
     const ia = DEPT_ORDER.indexOf(a), ib = DEPT_ORDER.indexOf(b);
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
   });
-  return `<button class="vault-pill ${activeDept === 'all' ? 'active' : ''}" ${attr}="all">All (${list.length})</button>` +
-    depts.map((d) => `<button class="vault-pill ${activeDept === d ? 'active' : ''}" ${attr}="${d}">${d} (${counts.get(d)})</button>`).join('');
+  return `<button class="vault-pill ${activeDept === 'all' ? 'active' : ''}" ${esc(attr)}="all">All (${list.length})</button>` +
+    depts.map((d) => `<button class="vault-pill ${activeDept === d ? 'active' : ''}" ${esc(attr)}="${esc(d)}">${esc(d)} (${counts.get(d)})</button>`).join('');
 }
 
 /** Datasheet ID shown on the profile ring, e.g. 2081-BEI-004 */
@@ -39,7 +39,7 @@ export function fallbackAvatar(name) {
 /** <img> markup with built-in fallback (no inline JS globals needed). */
 export function avatarImg(s, cls = '') {
   const name = esc(s.name);
-  return `<img class="${cls}" src="${esc(s.avatar)}" alt="${name}" data-fallback="${name}" loading="lazy" />`;
+  return `<img class="${esc(cls)}" src="${esc(s.avatar)}" alt="${name}" data-fallback="${name}" loading="lazy" />`;
 }
 
 /** Call once: replaces broken images with initials. */

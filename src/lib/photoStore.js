@@ -340,8 +340,12 @@ export async function uploadPhoto({
     // Clean up orphaned file in storage if metadata insert fails
     try {
       assertOwnedFolder(storagePath, user.roll);
-      await client.storage.from('batch-photos').remove([storagePath]);
-    } catch { /* ignore */ }
+      const { data: rmData, error: rmErr } = await client.storage.from('batch-photos').remove([storagePath]);
+      if (rmErr) console.warn('Orphaned photo storage cleanup failed:', storagePath, rmErr);
+      else if (!rmData || rmData.length === 0) console.warn('Orphaned photo storage cleanup returned empty data:', storagePath);
+    } catch (cleanupErr) {
+      console.warn('Orphaned photo storage cleanup threw:', storagePath, cleanupErr);
+    }
     if (isMissingTable(dbErr)) throw new Error('Photos table is not set up yet. Run supabase/schema.sql in Supabase.');
     throw new Error(dbErr.message || 'Could not save photo metadata.');
   }
@@ -414,6 +418,27 @@ export async function updatePhoto(id, patch) {
   livePhotos = livePhotos.map((p) => (p.id === id ? updated : p));
   emit();
   return updated;
+}
+
+export function evictPhotoCache(photoIds = []) {
+  const ids = new Set(photoIds);
+  if (!ids.size) return;
+  const before = livePhotos.length;
+  livePhotos = livePhotos.filter((p) => !ids.has(p.id));
+  if (livePhotos.length !== before) emit();
+}
+
+export function syncPhotoVisibilityCache(photoIds = [], visibility = 'public') {
+  const ids = new Set(photoIds);
+  if (!ids.size) return;
+  const vis = visibility === 'batch' ? 'batch' : 'public';
+  let changed = false;
+  livePhotos = livePhotos.map((p) => {
+    if (!ids.has(p.id)) return p;
+    changed = true;
+    return { ...p, visibility: vis, badge: vis === 'batch' ? 'Batch Only' : p.tag };
+  });
+  if (changed) emit();
 }
 
 export async function deletePhoto(photo) {

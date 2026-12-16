@@ -120,7 +120,7 @@ export function renderPhotoUploadModal() {
     previewUrl = URL.createObjectURL(file);
     previewBox.className = 'up-preview-filled';
     previewBox.innerHTML = `
-      <img src="${previewUrl}" alt="Selected photo preview" />
+      <img src="${esc(previewUrl)}" alt="Selected photo preview" />
       <div class="up-file-meta">
         <b>${esc(file.name)}</b>
         <small>Original: ${formatBytes(file.size)} · Click to replace</small>
