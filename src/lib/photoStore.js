@@ -13,7 +13,7 @@ import {
   extractStoragePath,
   invalidateSignedUrl,
   placeholderPhotoUrl,
-  tryResolveSignedUrl,
+  resolveSignedUrls,
 } from './storageHelpers.js';
 import { friendlyStorageError, getClient, REMOTE } from './supabase.js';
 
@@ -154,15 +154,18 @@ function fromRow(r, myId, resolvedSrc = null) {
   };
 }
 
-async function hydratePhotoRow(client, r, myId) {
-  if (!REMOTE || r.dataUrl) return fromRow(r, myId, r.dataUrl);
-  const storagePath = r.storage_path || extractStoragePath(r.url);
-  let resolvedSrc = r.url || '';
-  if (storagePath) {
-    const signed = await tryResolveSignedUrl(client, storagePath);
-    resolvedSrc = signed || placeholderPhotoUrl('Photo unavailable');
-  }
-  return fromRow(r, myId, resolvedSrc);
+async function hydratePhotoRows(client, rows, myId) {
+  if (!REMOTE) return rows.map((row) => fromRow(row, myId, row.dataUrl));
+  const paths = rows.map((row) => row.storage_path || extractStoragePath(row.url)).filter(Boolean);
+  const signedUrls = await resolveSignedUrls(client, paths);
+  return rows.map((row) => {
+    if (row.dataUrl) return fromRow(row, myId, row.dataUrl);
+    const storagePath = row.storage_path || extractStoragePath(row.url);
+    const resolvedSrc = storagePath
+      ? signedUrls.get(storagePath) || placeholderPhotoUrl('Photo unavailable')
+      : row.url || '';
+    return fromRow(row, myId, resolvedSrc);
+  });
 }
 
 async function fetchPhotoRows(client) {
@@ -221,7 +224,7 @@ export async function refreshPhotoLink(pathOrUrl) {
   if (!storagePath) return null;
   invalidateSignedUrl(storagePath);
   const client = await getClient();
-  const signedUrl = await tryResolveSignedUrl(client, storagePath);
+  const signedUrl = (await resolveSignedUrls(client, [storagePath])).get(storagePath);
   if (!signedUrl) return null;
   livePhotos = livePhotos.map((photo) => (
     photo.storagePath === storagePath ? { ...photo, src: signedUrl } : photo
@@ -239,12 +242,16 @@ export async function refreshPhotoLinks() {
   photoLinkRefreshPromise = (async () => {
     const seq = loadSeq;
     const client = await getClient();
-    const refreshed = await Promise.all(livePhotos.map(async (photo) => {
+    const paths = [...new Set(livePhotos.map((photo) => photo.storagePath).filter(Boolean))];
+    for (const path of paths) invalidateSignedUrl(path);
+    const signedUrls = await resolveSignedUrls(client, paths);
+    const refreshed = livePhotos.map((photo) => {
       if (!photo.storagePath) return photo;
-      invalidateSignedUrl(photo.storagePath);
-      const signedUrl = await tryResolveSignedUrl(client, photo.storagePath);
-      return { ...photo, src: signedUrl || placeholderPhotoUrl('Photo unavailable') };
-    }));
+      return {
+        ...photo,
+        src: signedUrls.get(photo.storagePath) || placeholderPhotoUrl('Photo unavailable'),
+      };
+    });
     if (seq !== loadSeq) return false;
     livePhotos = refreshed;
     photoLinksSignedAt = Date.now();
@@ -279,7 +286,7 @@ export async function loadPhotos(force = false) {
     const client = await getClient();
     const rows = await fetchPhotoRows(client);
     const myId = getState().user?.id ?? null;
-    const hydrated = await Promise.all(rows.map((r) => hydratePhotoRow(client, r, myId)));
+    const hydrated = await hydratePhotoRows(client, rows, myId);
     if (seq !== loadSeq) return;
     livePhotos = hydrated;
     status = 'ready';

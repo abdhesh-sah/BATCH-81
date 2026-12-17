@@ -2,6 +2,7 @@
 const BUCKET = 'batch-photos';
 const SIGNED_URL_TTL_SECONDS = 3600;
 const CACHE_TTL_MS = 50 * 60 * 1000; // refresh 10 min before 1-hour expiry
+const SIGNED_URL_BATCH_SIZE = 100;
 
 export function configuredProjectHost(supabaseUrl = import.meta.env?.VITE_SUPABASE_URL) {
   const raw = String(supabaseUrl || '').trim();
@@ -137,6 +138,59 @@ export async function resolveSignedUrl(supabase, pathOrUrl) {
     pendingSigns.set(path, inflight);
   }
   return inflight;
+}
+
+/** Resolve cached or newly signed URLs in batches; failed paths map to null independently. */
+export async function resolveSignedUrls(supabase, pathsOrUrls) {
+  const paths = [...new Set((pathsOrUrls || []).map(extractStoragePath).filter(Boolean))];
+  const resolved = new Map();
+  if (!supabase || paths.length === 0) return resolved;
+
+  const waiting = new Map();
+  const missing = [];
+  for (const path of paths) {
+    const hit = signedUrlCache.get(path);
+    if (hit && hit.expiresAt > Date.now()) {
+      resolved.set(path, hit.url);
+      continue;
+    }
+    const inflight = pendingSigns.get(path);
+    if (inflight) waiting.set(path, Promise.resolve(inflight).catch(() => null));
+    else missing.push(path);
+  }
+
+  for (let offset = 0; offset < missing.length; offset += SIGNED_URL_BATCH_SIZE) {
+    const batch = missing.slice(offset, offset + SIGNED_URL_BATCH_SIZE);
+    const batchPromise = (async () => {
+      const signedByPath = new Map();
+      try {
+        const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(batch, SIGNED_URL_TTL_SECONDS);
+        if (error) return signedByPath;
+        for (const entry of data || []) {
+          if (!entry.path || entry.error || !entry.signedUrl) continue;
+          signedUrlCache.set(entry.path, { url: entry.signedUrl, expiresAt: Date.now() + CACHE_TTL_MS });
+          signedByPath.set(entry.path, entry.signedUrl);
+        }
+      } catch {
+        return signedByPath;
+      }
+      return signedByPath;
+    })();
+
+    for (const path of batch) {
+      const pathPromise = batchPromise.then((signedByPath) => signedByPath.get(path) || null);
+      waiting.set(path, pathPromise);
+      pendingSigns.set(path, pathPromise);
+      pathPromise.finally(() => {
+        if (pendingSigns.get(path) === pathPromise) pendingSigns.delete(path);
+      });
+    }
+  }
+
+  await Promise.all([...waiting].map(async ([path, promise]) => {
+    resolved.set(path, await promise);
+  }));
+  return resolved;
 }
 
 /** Safe version of resolveSignedUrl that returns null instead of throwing when anon/RLS blocks signing. */

@@ -6,7 +6,9 @@ const mocks = vi.hoisted(() => ({
   ranges: [],
   includedIds: [],
   invalidatedPaths: [],
-  signCount: 0,
+  signingCalls: [],
+  signingCount: 0,
+  runId: 0,
   client: {},
 }));
 
@@ -26,18 +28,16 @@ vi.mock('../src/lib/idb.js', () => ({
   idbPut: vi.fn(),
 }));
 vi.mock('../src/lib/journeyPhotoStore.js', () => ({ evictJourneyPhotoByPhotoId: vi.fn() }));
-vi.mock('../src/lib/storageHelpers.js', () => ({
-  assertOwnedFolder: vi.fn(),
-  deletePhoto: vi.fn(),
-  extractStoragePath: (value) => {
-    if (typeof value !== 'string') return null;
-    if (value.includes('/batch-photos/')) return value.replace(/^.*\/batch-photos\//, '');
-    return /^ACE081(?:BCT|BEI|BCE|BEL)\d{3}\//i.test(value) ? value : null;
-  },
-  invalidateSignedUrl: (path) => mocks.invalidatedPaths.push(path),
-  placeholderPhotoUrl: () => 'placeholder:',
-  tryResolveSignedUrl: vi.fn(async (_client, path) => `https://signed.test/${path}?v=${++mocks.signCount}`),
-}));
+vi.mock('../src/lib/storageHelpers.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    invalidateSignedUrl: (path) => {
+      mocks.invalidatedPaths.push(path);
+      actual.invalidateSignedUrl(path);
+    },
+  };
+});
 vi.mock('../src/lib/supabase.js', () => ({
   friendlyStorageError: (_error, _size, fallback) => fallback,
   getClient: vi.fn(async () => mocks.client),
@@ -68,13 +68,16 @@ function photoRow(id, storagePath = null) {
 
 beforeEach(() => {
   vi.resetModules();
-  mocks.photoRows = Array.from({ length: 1001 }, (_, index) => photoRow(`photo-${index}`));
-  mocks.photoRows[0] = photoRow('photo-0', 'ACE081BEI001/album/photo-0.jpg');
+  mocks.runId += 1;
+  mocks.photoRows = Array.from({ length: 1000 }, (_, index) => (
+    photoRow(`photo-${index}`, `ACE081BEI001/album/photo-${index}-${mocks.runId}.jpg`)
+  ));
   mocks.journeyPhotoIds = ['journey-only'];
   mocks.ranges = [];
   mocks.includedIds = [];
   mocks.invalidatedPaths = [];
-  mocks.signCount = 0;
+  mocks.signingCalls = [];
+  mocks.signingCount = 0;
   mocks.client.from = (table) => {
     if (table === 'journey_photos') {
       return { select: async () => ({ data: mocks.journeyPhotoIds.map((photo_id) => ({ photo_id })), error: null }) };
@@ -92,6 +95,18 @@ beforeEach(() => {
       },
     };
   };
+  mocks.client.storage = {
+    from: () => ({
+      createSignedUrls: async (paths) => {
+        mocks.signingCalls.push(paths);
+        mocks.signingCount += 1;
+        return {
+          data: paths.map((path) => ({ path, signedUrl: `https://signed.test/${path}?v=${mocks.signingCount}` })),
+          error: null,
+        };
+      },
+    }),
+  };
 });
 
 afterEach(() => {
@@ -106,13 +121,15 @@ describe('photo metadata loading', () => {
 
     expect(mocks.ranges).toEqual([[0, 499], [500, 999], [1000, 1499]]);
     expect(mocks.includedIds).toContain('journey-only');
-    expect(livePhotoCount()).toBe(1002);
+    expect(livePhotoCount()).toBe(1001);
     expect(allPhotos().some((photo) => photo.id === 'journey-only')).toBe(true);
+    expect(mocks.signingCalls).toHaveLength(10);
+    expect(mocks.signingCalls.every((paths) => paths.length <= 100)).toBe(true);
   });
 
   it('refreshes a failed photo link once using its storage path', async () => {
     const { allPhotos, loadPhotos, refreshPhotoLink } = await import('../src/lib/photoStore.js');
-    const path = 'ACE081BEI001/album/photo-0.jpg';
+    const path = `ACE081BEI001/album/photo-0-${mocks.runId}.jpg`;
     await loadPhotos(true);
     const previousUrl = allPhotos().find((photo) => photo.id === 'photo-0').src;
 
@@ -133,9 +150,12 @@ describe('photo metadata loading', () => {
     vi.setSystemTime(startedAt.getTime() + 50 * 60 * 1000 - 1);
     expect(await refreshPhotoLinksIfExpired()).toBe(false);
 
+    mocks.signingCalls = [];
     vi.setSystemTime(startedAt.getTime() + 50 * 60 * 1000);
     expect(await refreshPhotoLinksIfExpired()).toBe(true);
     expect(await refreshPhotoLinksIfExpired()).toBe(false);
-    expect(mocks.invalidatedPaths).toEqual(['ACE081BEI001/album/photo-0.jpg']);
+    expect(mocks.invalidatedPaths).toContain(`ACE081BEI001/album/photo-0-${mocks.runId}.jpg`);
+    expect(mocks.signingCalls).toHaveLength(10);
+    expect(mocks.signingCalls.every((paths) => paths.length <= 100)).toBe(true);
   });
 });

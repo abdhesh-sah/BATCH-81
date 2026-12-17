@@ -56,6 +56,7 @@ const friendly = (e) => {
 
 function friendlyOAuthError(error, description) {
   const reason = `${error || ''} ${description || ''}`.toLowerCase();
+  if (/database error saving new user|only acem/.test(reason)) return BAD_EMAIL;
   if (/access_denied|cancelled|canceled|user denied/.test(reason)) {
     return 'Google sign-in was cancelled. You can try again or use email sign-in.';
   }
@@ -110,7 +111,8 @@ async function apply(session, client, eventName) {
     setState({ user: null, authError: BAD_EMAIL });
     return;
   }
-  const patch = { user: u, authError: '' };
+  const patch = { user: u };
+  if (u) patch.authError = '';
   if (eventName === 'PASSWORD_RECOVERY' && u) {
     patch.accountOpen = true;
   }
