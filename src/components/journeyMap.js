@@ -1,12 +1,25 @@
 import { CONFIG } from '../config.js';
-import { setState } from '../state.js';
+import {
+  journeyPhotoId,
+  loadJourneyPhotos,
+  onJourneyPhotosChange,
+  removeJourneyPhoto,
+  resolveMilestonePhoto,
+  selectableJourneyPhotos,
+  setJourneyPhoto,
+} from '../lib/journeyPhotoStore.js';
+import { ALBUMS, allPhotos, loadPhotos, onPhotosChange, uploadPhoto } from '../lib/photoStore.js';
+import { REMOTE } from '../lib/supabase.js';
+import { getState, setState } from '../state.js';
 import { esc, $, $$ } from '../utils/dom.js';
+import { ALLOWED_IMAGE_ACCEPT, formatBytes, MAX_RAW_BYTES, MAX_UPLOAD_BYTES, validateImageFile } from '../utils/imageCompress.js';
 import { openLightbox } from '../utils/lightbox.js';
 import { avatarImg, students } from '../utils/students.js';
 import { showTooltip, scheduleHide, hideTooltip } from './tooltip.js';
 
 const MILESTONES = [
   {
+    id: '2081',
     year: '2081',
     yearLabel: 'First Year',
     title: 'The First Hello',
@@ -22,6 +35,7 @@ const MILESTONES = [
     bw: false,
   },
   {
+    id: '2082',
     year: '2082',
     yearLabel: 'Second Year',
     title: 'First Lab Viva & Welcomes',
@@ -37,6 +51,7 @@ const MILESTONES = [
     bw: true,
   },
   {
+    id: '2083',
     year: '2083',
     yearLabel: 'Third Year',
     title: 'Solder Smoke & Late Labs',
@@ -52,6 +67,7 @@ const MILESTONES = [
     bw: false,
   },
   {
+    id: '2084',
     year: '2084',
     yearLabel: 'Fourth Year',
     title: 'Projects, Trips & Memories',
@@ -67,6 +83,7 @@ const MILESTONES = [
     bw: false,
   },
   {
+    id: '2085',
     year: '2085',
     yearLabel: 'Graduation',
     title: 'Ready for What’s Next',
@@ -117,8 +134,28 @@ export function bindYearbooks(root) {
   });
 }
 
+const jtState = { args: null, bound: false };
+
 export function renderJourney(root, list = students, query = '') {
+  jtState.args = [root, list, query];
+  if (!jtState.bound) {
+    jtState.bound = true;
+    const refresh = () => {
+      if (getState().mode === 'class' && document.body.dataset.view === 'journey' && jtState.args) {
+        renderJourney(...jtState.args);
+      }
+    };
+    onPhotosChange(refresh);
+    onJourneyPhotosChange(refresh);
+  }
+  loadPhotos();
+  loadJourneyPhotos();
+
   const cleanQuery = query.trim();
+  const user = getState().user;
+  const isAdmin = REMOTE && Boolean(user?.isAdmin);
+  const catalog = allPhotos();
+  const resolvedPhotos = MILESTONES.map((m) => resolveMilestonePhoto(m, catalog, { remote: REMOTE, user }));
 
   const searchBanner = cleanQuery
     ? `<section class="jt-search-results">
@@ -159,6 +196,8 @@ export function renderJourney(root, list = students, query = '') {
           const photoLeft = idx % 2 === 0;
           const groupAvatars = students.slice(idx * 4, idx * 4 + 4);
           const extraCount = Math.max(8, Math.floor(students.length / 5) - idx * 3);
+          const photo = resolvedPhotos[idx];
+          const imgSrc = photo?.src || '';
 
           const polaroid = `
             <div class="jt-col jt-polaroid-col ${photoLeft ? 'is-left' : 'is-right'}">
@@ -170,23 +209,24 @@ export function renderJourney(root, list = students, query = '') {
               </div>
 
               <div class="jt-polaroid-stage">
-                <button type="button" class="jt-polaroid ${photoLeft ? 'tilt-l' : 'tilt-r'}" ${m.image ? `data-jt-photo="${idx}" aria-label="Preview ${esc(m.caption)}"` : 'disabled aria-label="No photo yet"'}>
+                <button type="button" class="jt-polaroid ${photoLeft ? 'tilt-l' : 'tilt-r'}" ${imgSrc ? `data-jt-photo="${idx}" aria-label="Preview ${esc(m.caption)}"` : 'disabled aria-label="No photo yet"'}>
                   <span class="jt-tape-top" aria-hidden="true"></span>
                   <span class="jt-clip" aria-hidden="true"></span>
                   <span class="jt-washi-corner" aria-hidden="true"></span>
                   <span class="jt-photo-frame">
-                    ${m.image
-                      ? `<img class="${m.bw ? 'is-bw' : ''}" src="${esc(m.image)}" alt="${esc(m.caption)}" loading="lazy" />`
+                    ${imgSrc
+                      ? `<img class="${m.bw ? 'is-bw' : ''}" src="${esc(imgSrc)}" alt="${esc(m.caption)}" loading="lazy" />`
                       : '<span class="jt-photo-empty">No photo yet</span>'}
                   </span>
                   <span class="jt-caption">${esc(m.caption)}</span>
                 </button>
                 <div class="jt-mini-polaroid" aria-hidden="true">
-                  ${m.miniImage
-                    ? `<img src="${esc(m.miniImage)}" alt="" loading="lazy" />`
+                  ${imgSrc
+                    ? `<img src="${esc(imgSrc)}" alt="" loading="lazy" />`
                     : '<span class="jt-mini-empty"></span>'}
                 </div>
               </div>
+              ${isAdmin ? `<button type="button" class="btn jt-change-photo-btn" data-jt-change="${esc(m.id)}">Change photo</button>` : ''}
             </div>`;
 
           const storyCard = `
@@ -245,15 +285,24 @@ export function renderJourney(root, list = students, query = '') {
 
   const wrap = root.querySelector('.jt-wrap');
   wrap.addEventListener('click', (e) => {
+    const changeBtn = e.target.closest('[data-jt-change]');
+    if (changeBtn) {
+      const milestone = MILESTONES.find((m) => m.id === changeBtn.dataset.jtChange);
+      if (milestone) openJourneyPhotoModal(milestone);
+      return;
+    }
+
     const photoBtn = e.target.closest('[data-jt-photo]');
     if (photoBtn) {
-      const targetMilestone = MILESTONES[Number(photoBtn.dataset.jtPhoto)];
-      const withPhotos = MILESTONES.filter((m) => m.image);
-      const lbIdx = withPhotos.indexOf(targetMilestone);
+      const clickedIdx = Number(photoBtn.dataset.jtPhoto);
+      const withPhotos = MILESTONES
+        .map((m, i) => ({ m, photo: resolvedPhotos[i] }))
+        .filter((entry) => entry.photo?.src);
+      const lbIdx = withPhotos.findIndex((entry) => entry.m === MILESTONES[clickedIdx]);
       if (lbIdx >= 0) {
         openLightbox({
-          items: withPhotos.map((m) => ({
-            src: m.image,
+          items: withPhotos.map(({ m, photo }) => ({
+            src: photo.src,
             alt: m.caption,
             title: `${m.year} — ${m.title}`,
             subtitle: m.caption,
@@ -267,6 +316,149 @@ export function renderJourney(root, list = students, query = '') {
     const jumpBtn = e.target.closest('[data-jump-view]');
     if (jumpBtn) {
       setState({ view: jumpBtn.dataset.jumpView });
+    }
+  });
+}
+
+function openJourneyPhotoModal(milestone) {
+  if (!REMOTE || !getState().user?.isAdmin) return;
+  const host = $('#journey-photo-root') ?? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'journey-photo-root' });
+  const currentPhotoId = journeyPhotoId(milestone.id);
+  const candidates = selectableJourneyPhotos(milestone.year, allPhotos());
+  const defaultAlbum = ALBUMS.find((a) => a.year === milestone.year) || ALBUMS[0];
+  let chosenFile = null;
+  let busy = false;
+
+  host.innerHTML = `
+    <div class="backdrop auth-backdrop" data-jp-close>
+      <div class="auth-card hub-modal-wide" role="dialog" aria-modal="true" aria-labelledby="jp-title">
+        <button type="button" class="close" data-jp-close aria-label="Close">✕</button>
+        <h3 id="jp-title">Journey Photo — ${esc(milestone.year)} (${esc(milestone.title)})</h3>
+        <p class="auth-sub">Pick an existing Public photo from ${esc(milestone.year)}, or upload a new Public photo for this milestone.</p>
+
+        <div class="jp-section">
+          <strong class="jp-label">Existing Public Photos (${esc(milestone.year)})</strong>
+          ${
+            candidates.length
+              ? `<div class="jp-picker-grid">
+                  ${candidates.map((p) => `
+                    <button type="button" class="jp-pick-item ${p.id === currentPhotoId ? 'is-selected' : ''}" data-jp-pick="${esc(p.id)}">
+                      <img src="${esc(p.src)}" alt="${esc(p.title)}" loading="lazy" />
+                      <span>${esc(p.title)}</span>
+                      <small>${esc(p.ownerStudent?.name || p.ownerRoll)}</small>
+                    </button>
+                  `).join('')}
+                </div>`
+              : `<p class="jp-empty-note">No public photos from ${esc(milestone.year)} yet. Upload one below.</p>`
+          }
+        </div>
+
+        <form id="jp-upload-form" class="jp-upload-form">
+          <strong class="jp-label">Or Upload a New Public Photo (${esc(milestone.year)})</strong>
+          <div class="pe-grid">
+            <div>
+              <label for="jp-file">Choose Image (max ${formatBytes(MAX_RAW_BYTES)} raw · ${formatBytes(MAX_UPLOAD_BYTES)} uploaded)</label>
+              <input id="jp-file" type="file" accept="${ALLOWED_IMAGE_ACCEPT}" />
+            </div>
+            <div>
+              <label for="jp-photo-title">Memory Title *</label>
+              <input id="jp-photo-title" name="title" maxlength="120" required value="${esc(`${milestone.year} — ${milestone.title}`)}" />
+            </div>
+          </div>
+          <p class="form-error" id="jp-err" role="alert"></p>
+          <div class="hub-modal-actions">
+            ${currentPhotoId ? '<button type="button" class="btn um-danger-btn" data-jp-remove>Remove photo</button>' : ''}
+            <button type="button" class="btn" data-jp-close>Cancel</button>
+            <button type="submit" class="btn primary">Upload &amp; Use Photo</button>
+          </div>
+        </form>
+      </div>
+    </div>`;
+
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    host.innerHTML = '';
+  };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+
+  const errEl = $('#jp-err', host);
+  const setBusy = (nextBusy) => {
+    busy = nextBusy;
+    host.querySelectorAll('button').forEach((b) => { b.disabled = nextBusy; });
+  };
+
+  host.querySelectorAll('[data-jp-close]').forEach((el) =>
+    el.addEventListener('click', (e) => { if (!busy && (e.target === el || el.tagName === 'BUTTON')) close(); })
+  );
+
+  host.querySelectorAll('[data-jp-pick]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      if (busy) return;
+      errEl.textContent = '';
+      setBusy(true);
+      try {
+        await setJourneyPhoto(milestone.id, btn.dataset.jpPick);
+        close();
+      } catch (ex) {
+        setBusy(false);
+        errEl.textContent = ex.message;
+      }
+    })
+  );
+
+  $('[data-jp-remove]', host)?.addEventListener('click', async () => {
+    if (busy) return;
+    errEl.textContent = '';
+    setBusy(true);
+    try {
+      await removeJourneyPhoto(milestone.id);
+      close();
+    } catch (ex) {
+      setBusy(false);
+      errEl.textContent = ex.message;
+    }
+  });
+
+  const fileInput = $('#jp-file', host);
+  fileInput?.addEventListener('change', () => {
+    const file = fileInput.files?.[0] || null;
+    if (!file) { chosenFile = null; return; }
+    try {
+      validateImageFile(file);
+      chosenFile = file;
+      errEl.textContent = '';
+    } catch (ex) {
+      chosenFile = null;
+      fileInput.value = '';
+      errEl.textContent = ex.message;
+    }
+  });
+
+  $('#jp-upload-form', host)?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    errEl.textContent = '';
+    if (!chosenFile) { errEl.textContent = 'Select an image file to upload.'; return; }
+    const title = String(new FormData(e.currentTarget).get('title') || '').trim();
+    if (!title) { errEl.textContent = 'Give this memory photo a short title.'; return; }
+
+    setBusy(true);
+    try {
+      const uploaded = await uploadPhoto({
+        file: chosenFile,
+        title,
+        caption: milestone.caption,
+        albumId: defaultAlbum.id,
+        tag: defaultAlbum.tag,
+        year: milestone.year,
+        visibility: 'public',
+      });
+      await setJourneyPhoto(milestone.id, uploaded.id);
+      close();
+    } catch (ex) {
+      setBusy(false);
+      errEl.textContent = ex.message;
     }
   });
 }

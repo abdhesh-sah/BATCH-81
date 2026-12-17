@@ -154,6 +154,13 @@ create table if not exists public.reactions (
 );
 create index if not exists reactions_target_idx on public.reactions (target_type, target_id);
 
+create table if not exists public.journey_photos (
+  milestone_id text primary key check (milestone_id in ('2081', '2082', '2083', '2084', '2085')),
+  photo_id     uuid not null references public.photos (id) on delete cascade,
+  updated_at   timestamptz not null default now()
+);
+create index if not exists journey_photos_photo_idx on public.journey_photos (photo_id);
+
 -- 5) HTTPS-only links and project-owned photo URLs -----------------------
 alter table public.student_profiles drop constraint if exists links_https;
 alter table public.student_profiles add constraint links_https check (
@@ -229,6 +236,32 @@ create trigger protect_row before insert or update on public.notes
 drop trigger if exists protect_profile on public.student_profiles;
 create trigger protect_profile before insert or update on public.student_profiles
   for each row execute function public.protect_profile();
+
+create or replace function public.protect_journey_photo()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_vis text;
+  v_year text;
+begin
+  select visibility, year into v_vis, v_year
+    from public.photos
+   where id = new.photo_id;
+  if v_vis is null then
+    raise exception 'Selected photo does not exist.';
+  end if;
+  if v_vis <> 'public' then
+    raise exception 'Only Public photos can be selected for Journey milestones.';
+  end if;
+  if v_year <> new.milestone_id then
+    raise exception 'Selected photo year (%) must match milestone year (%).', v_year, new.milestone_id;
+  end if;
+  new.updated_at := now();
+  return new;
+end; $$;
+
+drop trigger if exists protect_journey_photo on public.journey_photos;
+create trigger protect_journey_photo before insert or update on public.journey_photos
+  for each row execute function public.protect_journey_photo();
 
 -- 7) Daily limits (append-only log so deletes never reset daily quotas) --
 create table if not exists public.daily_usage_log (
@@ -346,6 +379,7 @@ alter table public.wall_posts       enable row level security;
 alter table public.photos           enable row level security;
 alter table public.notes            enable row level security;
 alter table public.reactions        enable row level security;
+alter table public.journey_photos   enable row level security;
 
 -- Profiles
 drop policy if exists "anyone read profiles" on public.student_profiles;
@@ -455,13 +489,21 @@ create policy "members remove reactions" on public.reactions
 create policy "admins remove reactions" on public.reactions
   for delete to authenticated using (public.is_admin() and kind = 'heart');
 
+-- Journey milestone photos (anyone reads; only admins write)
+drop policy if exists "anyone read journey photos"  on public.journey_photos;
+drop policy if exists "admins manage journey photos" on public.journey_photos;
+create policy "anyone read journey photos" on public.journey_photos
+  for select to anon, authenticated using (true);
+create policy "admins manage journey photos" on public.journey_photos
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
 -- 9) Table privileges ----------------------------------------------------
 revoke all on public.student_profiles, public.wall_posts, public.photos,
-              public.notes, public.reactions from anon, authenticated;
+              public.notes, public.reactions, public.journey_photos from anon, authenticated;
 grant select on public.student_profiles, public.wall_posts, public.photos,
-                public.notes, public.reactions to anon;
+                public.notes, public.reactions, public.journey_photos to anon;
 grant select, insert, update, delete on public.student_profiles, public.wall_posts,
-                public.photos, public.notes to authenticated;
+                public.photos, public.notes, public.journey_photos to authenticated;
 grant select, insert, delete on public.reactions to authenticated;
 
 -- 10) Storage: PRIVATE bucket, 5 MB, images only -------------------------

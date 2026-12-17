@@ -6,6 +6,7 @@ import { getState } from '../state.js';
 import { assertUploadSize, compressImage, MAX_UPLOAD_BYTES } from '../utils/imageCompress.js';
 import { byRoll, students } from '../utils/students.js';
 import { idbDelete, idbGetAll, idbPut } from './idb.js';
+import { evictJourneyPhotoByPhotoId } from './journeyPhotoStore.js';
 import {
   assertOwnedFolder,
   deletePhoto as deleteStoragePhoto,
@@ -392,6 +393,7 @@ export function evictPhotoCache(photoIds = []) {
   if (!ids.size) return;
   const before = livePhotos.length;
   livePhotos = livePhotos.filter((p) => !ids.has(p.id));
+  for (const id of ids) evictJourneyPhotoByPhotoId(id);
   if (livePhotos.length !== before) emit();
 }
 
@@ -425,5 +427,6 @@ export async function deletePhoto(photo) {
     url: photo.url || photo.src,
   });
   livePhotos = livePhotos.filter((p) => p.id !== photo.id);
+  evictJourneyPhotoByPhotoId(photo.id);
   emit();
 }

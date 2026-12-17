@@ -20,6 +20,7 @@ import { renderPhotoUploadModal } from './components/photoUploadModal.js';
 import { renderProfileEditModal } from './components/profileEditModal.js';
 import { renderAccountModal } from './components/accountModal.js';
 import { initAuth } from './lib/auth.js';
+import { loadJourneyPhotos } from './lib/journeyPhotoStore.js';
 import { loadNotes, onNotesChange } from './lib/notesStore.js';
 import { loadPhotos, onPhotosChange } from './lib/photoStore.js';
 import { loadProfiles, onProfilesChange } from './lib/profileStore.js';
@@ -79,6 +80,7 @@ function render(s) {
     loadProfiles(true);
     loadWall(true);
     loadPhotos(true);
+    loadJourneyPhotos(true);
     loadNotes(true);
     loadReactions(true);
   }
@@ -97,6 +99,7 @@ render(getState());
 loadProfiles();
 loadWall();
 loadPhotos();
+loadJourneyPhotos();
 loadNotes();
 loadReactions();
 initAuth().then(() => {
