@@ -8,8 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run",
-    "import:sheet": "node scripts/import-sheet.mjs"
+    "test": "vitest run"
   },
   "devDependencies": {
     "vite": "^8.4.4",

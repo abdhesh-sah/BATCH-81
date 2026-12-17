@@ -43,7 +43,19 @@ describe('src local image references', () => {
     expect(missing).toEqual([]);
   });
 
-  it('has existing default flower files for placeholders and student fallbacks', () => {
+  it('has 100 valid JPEG default flower files and existing fallback targets', () => {
+    const defaultsDir = path.join(PUBLIC_DIR, 'defaults');
+    const defaultFiles = fs.readdirSync(defaultsDir).sort();
+    const expectedFiles = Array.from({ length: 100 }, (_, i) => `flower-${String(i + 1).padStart(3, '0')}.jpg`);
+    expect(defaultFiles).toEqual(expectedFiles);
+
+    for (const fileName of defaultFiles) {
+      const buf = fs.readFileSync(path.join(defaultsDir, fileName));
+      expect(buf.length).toBeGreaterThan(100);
+      expect(buf[0]).toBe(0xff);
+      expect(buf[1]).toBe(0xd8);
+    }
+
     for (const src of DEFAULT_PROFILE_PLACEHOLDERS) {
       expect(fs.existsSync(path.join(PUBLIC_DIR, src))).toBe(true);
     }

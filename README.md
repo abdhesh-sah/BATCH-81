@@ -17,23 +17,22 @@ Supabase is optional. Without Supabase URL/key values in `.env.local`, the app r
 
 ```text
 public/
-  images/                       site photos and real student portraits
+  defaults/                     100 mixed default flower avatar images
 src/
   data/students.json            roster and static profiles
   components/journeyMap.js      Journey timeline and search-result cards
   lib/                          Supabase auth and data stores
   utils/                        student, DOM, audio, and lightbox helpers
   styles/                       application styles
-scripts/import-sheet.mjs        preview/apply profile CSV imports
 supabase/schema.sql              complete schema for a new database
 supabase/migrations/             ordered changes for existing databases
-supabase/tests/rls_access.sql    rollback-only private-note RLS check
-tests/students.test.js           focused student/auth helper tests
+supabase/tests/rls_access.sql    rollback-only RLS check
+tests/                           focused student, asset, Journey, and storage helper tests
 ```
 
 ## Photos and visibility
 
-Static portraits are local files named by roll number. A missing avatar uses a flower image from `public/defaults/`, selected by a hash of the roll number for display only; if that image fails to load, the existing initials fallback is used. A profile with no real gallery photos shows three items labelled “Placeholder.” Defaults are not student or photo records and are excluded from Media Vault content, albums, counts, and search. External image hosts are not accepted for wall-post or profile avatars: remote photo URLs must point to this project's `batch-photos` storage bucket under the matching author's roll folder. The client and database both enforce this rule.
+A missing avatar uses a flower image from `public/defaults/` (100 mixed images across daisy, dandelion, roses, sunflowers, and tulips), selected by a hash of the roll number for display only; if that image fails to load, the existing initials fallback is used. A profile with no real gallery photos shows three items labelled “Placeholder.” Defaults are not student or photo records and are excluded from Media Vault content, albums, counts, and search. External image hosts are not accepted for wall-post or profile avatars: remote photo URLs must point to this project's `batch-photos` storage bucket under the matching author's roll folder. The client and database both enforce this rule.
 
 New wall posts and uploaded photos default to **Batch only**. Existing database rows are not changed by the privacy migration. Shared notes and posts remain subject to their selected visibility and the RLS policies; personal notes are private to their author.
 
@@ -81,23 +80,7 @@ Turnstile is optional locally and required only when enabled in Supabase:
 3. After the deployment is live, open the Supabase project dashboard and go to **Authentication → Bot and Abuse Protection**. Enable CAPTCHA, select Turnstile, and enter the secret key.
 4. Test email code, sign-up, password sign-in, and password reset. The app resets the challenge after each attempt.
 
-## Profile CSV importer
-
-The standalone `batch_profile_form.html` file is not present in this repository, so the repository does not currently serve a profile intake form. The importer can process a compatible CSV export from an external form or sheet. It requires the `fullName`, `rollNumber`, and `permission` columns; it also reads `profilePhoto`, `quote`, `bestFriends`, and `memoryPhotos` when present.
-
-Preview first; it does not write files or download photos:
-
-```bash
-npm run import:sheet -- path/to/profiles.csv
-```
-
-Apply changes only with `--write`. This backs up `src/data/students.json` to `src/data/students.json.bak` first:
-
-```bash
-npm run import:sheet -- path/to/profiles.csv --write
-```
-
-Rows are matched to existing rolls. Invalid or unknown rolls, missing names, submissions without permission, and earlier duplicate submissions are reported and skipped. Existing profile values are preserved unless `--overwrite` is used. Google Drive photos can be downloaded during a write when shared for access; use `--no-photos` to skip them. Other options: `--overwrite`.
+## Roster
 
 Assigned roll numbers are fixed. Keep a roster entry when a student leaves, and leave its name empty rather than reusing or shifting that roll number. Entries with empty names are hidden from active student views and sign-in.
 
