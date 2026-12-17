@@ -7,13 +7,14 @@ const isMissingTable = (e) => e?.code === 'PGRST205' || e?.code === '42P01' || /
 
 let mappings = new Map(); // milestoneId ('2081'..'2085') -> photoId
 let status = REMOTE ? 'idle' : 'ready';
+let error = '';
 let loadSeq = 0;
 const subs = new Set();
 const emit = () => subs.forEach((fn) => fn());
 
 export const onJourneyPhotosChange = (fn) => (subs.add(fn), () => subs.delete(fn));
 export const journeyPhotoId = (milestoneId) => mappings.get(String(milestoneId)) || null;
-export const journeyPhotoStatus = () => ({ status, remote: REMOTE });
+export const journeyPhotoStatus = () => ({ status, error, remote: REMOTE });
 
 /** Pure helper: resolve the photo for a milestone, returning null in local mode or when hidden from logged-out visitors. */
 export function resolveMilestonePhoto(milestone, photos, { remote = REMOTE, user = null, map = mappings } = {}) {
@@ -37,16 +38,18 @@ export async function loadJourneyPhotos(force = false) {
   if (!REMOTE) {
     mappings = new Map();
     status = 'ready';
+    error = '';
     emit();
     return;
   }
   if (!force && (status === 'loading' || status === 'ready')) return;
   const seq = ++loadSeq;
   status = 'loading';
+  error = '';
   try {
     const client = await getClient();
-    const { data, error } = await client.from('journey_photos').select(COLS);
-    if (error) throw error;
+    const { data, error: loadError } = await client.from('journey_photos').select(COLS);
+    if (loadError) throw loadError;
     if (seq !== loadSeq) return;
     const next = new Map();
     for (const row of data || []) {
@@ -54,13 +57,16 @@ export async function loadJourneyPhotos(force = false) {
     }
     mappings = next;
     status = 'ready';
+    error = '';
   } catch (e) {
     if (seq !== loadSeq) return;
     if (isMissingTable(e)) {
       mappings = new Map();
       status = 'ready';
+      error = '';
     } else {
       status = 'error';
+      error = e?.message || 'Could not load Journey photos.';
     }
   }
   emit();

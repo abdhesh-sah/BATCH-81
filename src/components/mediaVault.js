@@ -244,8 +244,6 @@ export function renderMedia(root, list = students) {
       if (document.body.dataset.view === 'vault' && vaultState.args) renderMedia(...vaultState.args);
     });
   }
-  loadPhotos();
-
   const st = getState();
   const user = st.user;
   const canUpload = !REMOTE || Boolean(user);
@@ -473,6 +471,13 @@ export function renderMedia(root, list = students) {
         <p class="vault-subtitle">${totalBatchPhotos.toLocaleString()} Photos · ${students.length} Students · ${ALBUMS.length} Albums · ${pStatus === 'loading' ? 'Syncing live uploads…' : 'Capturing 4 Years of Engineering Memories'}</p>
       </header>
 
+      ${pStatus === 'error'
+        ? `<div class="vault-load-error" role="alert">
+            <p>${esc(photoStatus().error || 'Could not load uploaded photos.')}</p>
+            <button type="button" class="btn" data-vault-retry>Retry</button>
+          </div>`
+        : ''}
+
       <div class="vault-tiles">
         ${tiles
           .map(
@@ -557,6 +562,11 @@ export function renderMedia(root, list = students) {
   const page = root.querySelector('.vault-page');
 
   page.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-vault-retry]')) {
+      loadPhotos(true);
+      return;
+    }
+
     if (e.target.closest('[data-vault-upload]')) {
       if (!canUpload) { setState({ authOpen: true }); return; }
       setState({ uploadOpen: true, uploadPreselect: activeAlbum ? { albumId: activeAlbum.id } : null });

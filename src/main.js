@@ -22,11 +22,12 @@ import { renderAccountModal } from './components/accountModal.js';
 import { initAuth } from './lib/auth.js';
 import { loadJourneyPhotos } from './lib/journeyPhotoStore.js';
 import { loadNotes, onNotesChange } from './lib/notesStore.js';
-import { loadPhotos, onPhotosChange } from './lib/photoStore.js';
+import { allPhotos, loadPhotos, onPhotosChange, refreshPhotoLink, refreshPhotoLinksIfExpired } from './lib/photoStore.js';
 import { loadProfiles, onProfilesChange } from './lib/profileStore.js';
 import { loadReactions } from './lib/reactionsStore.js';
 import { loadWall } from './lib/wallStore.js';
 import { initTooltip, hideTooltip } from './components/tooltip.js';
+import { extractStoragePath } from './lib/storageHelpers.js';
 
 installAvatarFallback();
 const bootEl = $('#boot-view');
@@ -102,6 +103,48 @@ loadPhotos();
 loadJourneyPhotos();
 loadNotes();
 loadReactions();
+
+const failedPhotoPaths = new Set();
+const PHOTO_LINK_REFRESH_MS = 50 * 60 * 1000;
+let lastPhotoLinkRefresh = Date.now();
+
+function updateImagesForPath(storagePath, signedUrl) {
+  for (const image of document.images) {
+    if (extractStoragePath(image.currentSrc || image.src) === storagePath) image.src = signedUrl;
+  }
+}
+
+document.addEventListener('error', (event) => {
+  const image = event.target;
+  if (image?.tagName !== 'IMG') return;
+  const storagePath = extractStoragePath(image.currentSrc || image.src);
+  if (!storagePath || failedPhotoPaths.has(storagePath)) return;
+  failedPhotoPaths.add(storagePath);
+  refreshPhotoLink(storagePath).then((signedUrl) => {
+    if (signedUrl) updateImagesForPath(storagePath, signedUrl);
+  }).catch((error) => {
+    console.error('Could not refresh a failed photo link:', error);
+  });
+}, true);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || Date.now() - lastPhotoLinkRefresh < PHOTO_LINK_REFRESH_MS) return;
+  lastPhotoLinkRefresh = Date.now();
+  failedPhotoPaths.clear();
+  const renderedPaths = new Set([...document.images]
+    .map((image) => extractStoragePath(image.currentSrc || image.src))
+    .filter(Boolean));
+  const loadedPhotoPaths = new Set(allPhotos().map((photo) => photo.storagePath).filter(Boolean));
+  refreshPhotoLinksIfExpired().then(() => Promise.all([...renderedPaths]
+    .filter((storagePath) => !loadedPhotoPaths.has(storagePath))
+    .map(async (storagePath) => {
+      const signedUrl = await refreshPhotoLink(storagePath);
+      if (signedUrl) updateImagesForPath(storagePath, signedUrl);
+    }))).catch((error) => {
+    console.error('Could not refresh expiring photo links:', error);
+  });
+});
+
 initAuth().then(() => {
   let after = null;
   try { after = sessionStorage.getItem('hub-after-login'); sessionStorage.removeItem('hub-after-login'); } catch { /* ignore */ }

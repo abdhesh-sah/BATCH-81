@@ -54,6 +54,35 @@ const friendly = (e) => {
   return msg;
 };
 
+function friendlyOAuthError(error, description) {
+  const reason = `${error || ''} ${description || ''}`.toLowerCase();
+  if (/access_denied|cancelled|canceled|user denied/.test(reason)) {
+    return 'Google sign-in was cancelled. You can try again or use email sign-in.';
+  }
+  if (/email|domain|acem/.test(reason)) {
+    return 'Google sign-in needs an ACEM college account. Try again with your @acem.edu.np account or use email sign-in.';
+  }
+  return 'Google sign-in did not complete. Please try again or use email sign-in.';
+}
+
+export function consumeAuthRedirectError() {
+  const url = new URL(window.location.href);
+  const query = url.searchParams;
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
+  const error = query.get('error') || hash.get('error');
+  const description = query.get('error_description') || hash.get('error_description');
+  if (!error && !description) return;
+
+  query.delete('error');
+  query.delete('error_description');
+  hash.delete('error');
+  hash.delete('error_description');
+  const remainingHash = hash.toString();
+  const cleanedUrl = `${url.pathname}${query.toString() ? `?${query}` : ''}${remainingHash ? `#${remainingHash}` : ''}`;
+  window.history.replaceState(window.history.state, '', cleanedUrl);
+  setState({ authOpen: true, authError: friendlyOAuthError(error, description) });
+}
+
 async function buildUser(session, client) {
   if (!session?.user) return null;
   const email = session.user.email || '';
@@ -107,10 +136,12 @@ export async function initAuth() {
           },
           authReady: true,
         });
+        consumeAuthRedirectError();
         return;
       }
     }
     setState({ authReady: true });
+    consumeAuthRedirectError();
     return;
   }
   const client = await getClient();
@@ -118,6 +149,7 @@ export async function initAuth() {
   await apply(data.session, client, 'INITIAL_SESSION');
   setState({ authReady: true });
   client.auth.onAuthStateChange((evt, session) => { setTimeout(() => apply(session, client, evt), 0); });
+  consumeAuthRedirectError();
 }
 
 export async function sendCode(email, captchaToken) {

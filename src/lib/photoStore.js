@@ -11,6 +11,7 @@ import {
   assertOwnedFolder,
   deletePhoto as deleteStoragePhoto,
   extractStoragePath,
+  invalidateSignedUrl,
   placeholderPhotoUrl,
   tryResolveSignedUrl,
 } from './storageHelpers.js';
@@ -55,12 +56,16 @@ export const TAG_LIST = ['all', 'Campus', 'Lab', 'Trip', 'Festival', 'Project', 
 
 const COLS = 'id,user_id,owner_roll,subject_roll,storage_path,url,album_id,tag,year,dept,title,caption,visibility,width,height,size_bytes,created_at';
 const isMissingTable = (e) => e?.code === 'PGRST205' || e?.code === '42P01' || /could not find the table|does not exist/i.test(e?.message || '');
+const PHOTO_PAGE_SIZE = 500;
+const PHOTO_LINK_REFRESH_MS = 50 * 60 * 1000;
 
 let livePhotos = [];
 let staticCache = null;
 let status = REMOTE ? 'idle' : 'ready';
 let error = '';
 let loadSeq = 0;
+let photoLinksSignedAt = 0;
+let photoLinkRefreshPromise = null;
 const subs = new Set();
 const emit = () => subs.forEach((fn) => fn());
 
@@ -160,6 +165,37 @@ async function hydratePhotoRow(client, r, myId) {
   return fromRow(r, myId, resolvedSrc);
 }
 
+async function fetchPhotoRows(client) {
+  const journeyPhotoIds = new Set();
+  const { data: journeyRows, error: journeyError } = await client.from('journey_photos').select('photo_id');
+  if (journeyError && !isMissingTable(journeyError)) throw journeyError;
+  for (const row of journeyRows || []) {
+    if (row.photo_id) journeyPhotoIds.add(row.photo_id);
+  }
+
+  const rowsById = new Map();
+  for (let offset = 0; ; offset += PHOTO_PAGE_SIZE) {
+    const { data, error: photoError } = await client
+      .from('photos')
+      .select(COLS)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + PHOTO_PAGE_SIZE - 1);
+    if (photoError) throw photoError;
+    for (const row of data || []) rowsById.set(row.id, row);
+    if (!data || data.length < PHOTO_PAGE_SIZE) break;
+  }
+
+  const missingJourneyPhotoIds = [...journeyPhotoIds].filter((id) => !rowsById.has(id));
+  for (let offset = 0; offset < missingJourneyPhotoIds.length; offset += PHOTO_PAGE_SIZE) {
+    const ids = missingJourneyPhotoIds.slice(offset, offset + PHOTO_PAGE_SIZE);
+    const { data, error: referencedError } = await client.from('photos').select(COLS).in('id', ids);
+    if (referencedError) throw referencedError;
+    for (const row of data || []) rowsById.set(row.id, row);
+  }
+
+  return [...rowsById.values()];
+}
+
 export function allPhotos() {
   return [...livePhotos, ...ensureStaticPhotos()];
 }
@@ -179,6 +215,52 @@ export function photosForStudent(student) {
   return [...live, ...staticList];
 }
 
+export async function refreshPhotoLink(pathOrUrl) {
+  if (!REMOTE) return null;
+  const storagePath = extractStoragePath(pathOrUrl);
+  if (!storagePath) return null;
+  invalidateSignedUrl(storagePath);
+  const client = await getClient();
+  const signedUrl = await tryResolveSignedUrl(client, storagePath);
+  if (!signedUrl) return null;
+  livePhotos = livePhotos.map((photo) => (
+    photo.storagePath === storagePath ? { ...photo, src: signedUrl } : photo
+  ));
+  return signedUrl;
+}
+
+export async function refreshPhotoLinks() {
+  if (!REMOTE) return false;
+  if (photoLinkRefreshPromise) return photoLinkRefreshPromise;
+  if (!livePhotos.some((photo) => photo.storagePath)) {
+    photoLinksSignedAt = Date.now();
+    return false;
+  }
+  photoLinkRefreshPromise = (async () => {
+    const seq = loadSeq;
+    const client = await getClient();
+    const refreshed = await Promise.all(livePhotos.map(async (photo) => {
+      if (!photo.storagePath) return photo;
+      invalidateSignedUrl(photo.storagePath);
+      const signedUrl = await tryResolveSignedUrl(client, photo.storagePath);
+      return { ...photo, src: signedUrl || placeholderPhotoUrl('Photo unavailable') };
+    }));
+    if (seq !== loadSeq) return false;
+    livePhotos = refreshed;
+    photoLinksSignedAt = Date.now();
+    emit();
+    return true;
+  })().finally(() => {
+    photoLinkRefreshPromise = null;
+  });
+  return photoLinkRefreshPromise;
+}
+
+export async function refreshPhotoLinksIfExpired() {
+  if (!REMOTE || Date.now() - photoLinksSignedAt < PHOTO_LINK_REFRESH_MS) return false;
+  return refreshPhotoLinks();
+}
+
 export async function loadPhotos(force = false) {
   if (!REMOTE) {
     const rows = await idbGetAll('photos');
@@ -195,22 +277,20 @@ export async function loadPhotos(force = false) {
   emit();
   try {
     const client = await getClient();
-    const { data, error: e } = await client
-      .from('photos')
-      .select(COLS)
-      .order('created_at', { ascending: false })
-      .limit(500);
-    if (e) throw e;
+    const rows = await fetchPhotoRows(client);
     const myId = getState().user?.id ?? null;
-    const hydrated = await Promise.all((data || []).map((r) => hydratePhotoRow(client, r, myId)));
+    const hydrated = await Promise.all(rows.map((r) => hydratePhotoRow(client, r, myId)));
     if (seq !== loadSeq) return;
     livePhotos = hydrated;
     status = 'ready';
+    error = '';
+    photoLinksSignedAt = Date.now();
   } catch (e) {
     if (seq !== loadSeq) return;
     if (isMissingTable(e)) {
       livePhotos = [];
       status = 'ready';
+      error = '';
     } else {
       status = 'error';
       error = e?.message || 'Could not load uploaded photos.';

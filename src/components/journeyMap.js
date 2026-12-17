@@ -2,13 +2,14 @@ import { CONFIG } from '../config.js';
 import {
   journeyPhotoId,
   loadJourneyPhotos,
+  journeyPhotoStatus,
   onJourneyPhotosChange,
   removeJourneyPhoto,
   resolveMilestonePhoto,
   selectableJourneyPhotos,
   setJourneyPhoto,
 } from '../lib/journeyPhotoStore.js';
-import { ALBUMS, allPhotos, loadPhotos, onPhotosChange, uploadPhoto } from '../lib/photoStore.js';
+import { ALBUMS, allPhotos, loadPhotos, onPhotosChange, photoStatus, uploadPhoto } from '../lib/photoStore.js';
 import { REMOTE } from '../lib/supabase.js';
 import { getState, setState } from '../state.js';
 import { esc, $, $$ } from '../utils/dom.js';
@@ -90,7 +91,7 @@ const MILESTONES = [
     titleSub: '2085 — ACEM Batch 2081',
     tag: 'FOREVER BATCH 2081',
     story:
-      'One hundred sixty-six stories, shared classrooms, and one unforgettable ACEM Batch 2081 across BCT, BEI, BCE, and BEL. Wherever our paths lead next, these memories stay with us.',
+      `${students.length} stories, shared classrooms, and one unforgettable ACEM Batch 2081 across BCT, BEI, BCE, and BEL. Wherever our paths lead next, these memories stay with us.`,
     caption: 'Batch 2081 forever · 2085',
     location: 'BCT · BEI · BCE · BEL',
     marginTop: 'We made it!',
@@ -148,14 +149,17 @@ export function renderJourney(root, list = students, query = '') {
     onPhotosChange(refresh);
     onJourneyPhotosChange(refresh);
   }
-  loadPhotos();
-  loadJourneyPhotos();
-
   const cleanQuery = query.trim();
   const user = getState().user;
   const isAdmin = REMOTE && Boolean(user?.isAdmin);
   const catalog = allPhotos();
   const resolvedPhotos = MILESTONES.map((m) => resolveMilestonePhoto(m, catalog, { remote: REMOTE, user }));
+  const photoLoad = photoStatus();
+  const journeyLoad = journeyPhotoStatus();
+  const loadErrors = [
+    photoLoad.status === 'error' ? photoLoad.error : '',
+    journeyLoad.status === 'error' ? journeyLoad.error : '',
+  ].filter(Boolean);
 
   const searchBanner = cleanQuery
     ? `<section class="jt-search-results">
@@ -190,12 +194,18 @@ export function renderJourney(root, list = students, query = '') {
 
       ${searchBanner}
 
+      ${loadErrors.length
+        ? `<div class="jt-load-error" role="alert">
+            <p>${loadErrors.map((message) => esc(message)).join('<br />')}</p>
+            <button type="button" class="btn" data-jt-retry>Retry</button>
+          </div>`
+        : ''}
+
       <div class="jt-timeline">
         <div class="jt-spine" aria-hidden="true"></div>
         ${MILESTONES.map((m, idx) => {
           const photoLeft = idx % 2 === 0;
           const groupAvatars = students.slice(idx * 4, idx * 4 + 4);
-          const extraCount = Math.max(8, Math.floor(students.length / 5) - idx * 3);
           const photo = resolvedPhotos[idx];
           const imgSrc = photo?.src || '';
 
@@ -215,14 +225,14 @@ export function renderJourney(root, list = students, query = '') {
                   <span class="jt-washi-corner" aria-hidden="true"></span>
                   <span class="jt-photo-frame">
                     ${imgSrc
-                      ? `<img class="${m.bw ? 'is-bw' : ''}" src="${esc(imgSrc)}" alt="${esc(m.caption)}" loading="lazy" />`
+                      ? `<img class="${m.bw ? 'is-bw' : ''}" data-photo-id="${esc(photo.id)}" src="${esc(imgSrc)}" alt="${esc(m.caption)}" loading="lazy" />`
                       : '<span class="jt-photo-empty">No photo yet</span>'}
                   </span>
                   <span class="jt-caption">${esc(m.caption)}</span>
                 </button>
                 <div class="jt-mini-polaroid" aria-hidden="true">
                   ${imgSrc
-                    ? `<img src="${esc(imgSrc)}" alt="" loading="lazy" />`
+                    ? `<img data-photo-id="${esc(photo.id)}" src="${esc(imgSrc)}" alt="" loading="lazy" />`
                     : '<span class="jt-mini-empty"></span>'}
                 </div>
               </div>
@@ -242,7 +252,7 @@ export function renderJourney(root, list = students, query = '') {
                     <span class="jt-avatar-stack">
                       ${groupAvatars.map((s) => avatarImg(s, 'jt-mini-av')).join('')}
                     </span>
-                    <span class="jt-more-txt">+${extraCount} classmates</span>
+                    <span class="jt-more-txt">Visit classmates</span>
                   </button>
                 </div>
               </article>
@@ -285,6 +295,12 @@ export function renderJourney(root, list = students, query = '') {
 
   const wrap = root.querySelector('.jt-wrap');
   wrap.addEventListener('click', (e) => {
+    if (e.target.closest('[data-jt-retry]')) {
+      loadPhotos(true);
+      loadJourneyPhotos(true);
+      return;
+    }
+
     const changeBtn = e.target.closest('[data-jt-change]');
     if (changeBtn) {
       const milestone = MILESTONES.find((m) => m.id === changeBtn.dataset.jtChange);
