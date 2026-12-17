@@ -1,5 +1,6 @@
+-- Migration 003: privacy defaults, photo URL validation, and action limits.
+-- Safe to re-run. Existing rows are never rewritten; NOT VALID checks guard new writes.
 -- Keep newly-created wall posts and photo rows batch-only by default.
--- Existing rows are intentionally left unchanged.
 alter table public.wall_posts
   alter column visibility set default 'batch';
 
@@ -101,3 +102,5 @@ drop trigger if exists reactions_daily_limit on public.reactions;
 create trigger reactions_daily_limit
   after insert on public.reactions
   for each row execute function public.limit_reactions();
+
+notify pgrst, 'reload schema';
