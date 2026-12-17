@@ -228,7 +228,7 @@ function livePostToItem(p) {
       toRoll: p.toRoll,
       authorRoll: p.authorRoll,
       authorLabel: name,
-      visibility: p.visibility || 'public',
+      visibility: p.visibility || 'batch',
       at: p.at,
       likes: 1,
       tape: 'center',
@@ -245,7 +245,7 @@ function livePostToItem(p) {
     toRoll: p.toRoll,
     authorRoll: p.authorRoll,
     authorLabel: name,
-    visibility: p.visibility || 'public',
+    visibility: p.visibility || 'batch',
     at: p.at,
     likes: 1,
     tags: ['sticky', ...(p.body.length > 110 ? ['latenights'] : ['banter'])],
@@ -391,8 +391,8 @@ function draw(root, list, query) {
       <div class="wall-composer-extras">
         <input class="wall-to" name="to" list="wall-to-list" placeholder="To a classmate (optional)" autocomplete="off" />
         <select name="visibility" class="wall-vis-select" aria-label="Post visibility">
+          <option value="batch" selected>🔒 Batch 2081 Only</option>
           <option value="public">🌐 Public</option>
-          <option value="batch">🔒 Batch 2081 Only</option>
         </select>
         <label class="btn wall-photo-pick" title="JPG, PNG, WebP, GIF · max ${formatBytes(MAX_RAW_BYTES)} raw, max ${formatBytes(MAX_UPLOAD_BYTES)} uploaded">
           📷 Attach Polaroid
@@ -514,7 +514,7 @@ function draw(root, list, query) {
         if (!s) { err.textContent = 'Pick a classmate from the list, or clear that box.'; return; }
         toRoll = s.roll;
       }
-      const visibility = String(fd.get('visibility') || 'public');
+      const visibility = String(fd.get('visibility') || 'batch');
       const body = String(fd.get('text') || '');
       btn.disabled = true;
       try {
@@ -685,7 +685,7 @@ function openWallEditModal(postId) {
       const patch = {
         body: String(fd.get('body') || ''),
         toRoll,
-        visibility: String(fd.get('visibility') || 'public'),
+        visibility: String(fd.get('visibility') || 'batch'),
         tone: Number(fd.get('tone')) || 0,
       };
       if (fd.get('removePhoto') === 'on') patch.photoUrl = null;

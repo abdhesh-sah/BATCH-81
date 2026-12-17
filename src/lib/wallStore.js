@@ -40,7 +40,7 @@ const fromRow = (r, myId, resolvedPhotoUrl = null) => ({
   rawPhotoUrl: r.photo_url || null,
   photoStoragePath: extractStoragePath(r.photo_url),
   photoUrl: resolvedPhotoUrl ?? r.photo_url ?? null,
-  visibility: r.visibility || 'public',
+  visibility: r.visibility || 'batch',
   at: r.created_at,
   mine: r.user_id === myId,
 });
@@ -60,7 +60,7 @@ function readLocal() {
       mine: true,
       authorRoll: p.authorRoll || null,
       photoUrl: p.photoUrl || null,
-      visibility: p.visibility || 'public',
+      visibility: p.visibility || 'batch',
     }));
   } catch {
     return [];
@@ -109,7 +109,7 @@ export async function loadWall(force = false) {
 
 export function resetWall() { cache = []; status = REMOTE ? 'idle' : 'ready'; error = ''; emit(); }
 
-export async function addPost({ body, tone = 0, toRoll = null, authorName = '', photoUrl = null, visibility = 'public' }) {
+export async function addPost({ body, tone = 0, toRoll = null, authorName = '', photoUrl = null, visibility = 'batch' }) {
   body = String(body || '').trim();
   if (!body) throw new Error('Write something first.');
   if (body.length > 400) throw new Error('Please keep it under 400 characters.');

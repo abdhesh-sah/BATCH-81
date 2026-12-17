@@ -68,7 +68,7 @@ create table if not exists public.wall_posts (
   body        text not null,
   tone        smallint not null default 0,
   photo_url   text,
-  visibility  text not null default 'public',
+  visibility  text not null default 'batch',
   created_at  timestamptz not null default now(),
   constraint body_length     check (char_length(btrim(body)) between 1 and 400),
   constraint tone_range      check (tone between 0 and 3),
@@ -76,7 +76,8 @@ create table if not exists public.wall_posts (
   constraint to_roll_fmt     check (to_roll is null or to_roll ~ '^ACE081(BCT|BEI|BCE|BEL)[0-9]{3}$')
 );
 alter table public.wall_posts add column if not exists photo_url text;
-alter table public.wall_posts add column if not exists visibility text not null default 'public';
+alter table public.wall_posts add column if not exists visibility text not null default 'batch';
+alter table public.wall_posts alter column visibility set default 'batch';
 alter table public.wall_posts drop constraint if exists wall_visibility_chk;
 alter table public.wall_posts add constraint wall_visibility_chk check (visibility in ('public', 'batch'));
 create index if not exists wall_posts_created_idx on public.wall_posts (created_at desc);
@@ -95,7 +96,7 @@ create table if not exists public.photos (
   dept         text not null default 'BEI',
   title        text not null,
   caption      text not null default '',
-  visibility   text not null default 'public',
+  visibility   text not null default 'batch',
   width        integer,
   height       integer,
   size_bytes   integer,
@@ -107,6 +108,7 @@ create table if not exists public.photos (
   constraint photos_vis_chk     check (visibility in ('public', 'batch')),
   constraint photos_year_chk    check (year in ('2081', '2082', '2083', '2084', '2085'))
 );
+alter table public.photos alter column visibility set default 'batch';
 alter table public.photos drop constraint if exists photos_size_chk;
 alter table public.photos add constraint photos_size_chk
   check (size_bytes is null or (size_bytes > 0 and size_bytes <= 5242880));

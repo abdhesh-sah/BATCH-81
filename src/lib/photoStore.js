@@ -169,7 +169,7 @@ function fromRow(r, myId, resolvedSrc = null) {
     badge: r.visibility === 'batch' ? 'Batch Only' : (r.tag || album.tag),
     title: r.title,
     caption: r.caption || '',
-    visibility: r.visibility || 'public',
+    visibility: r.visibility || 'batch',
     featured: true,
     source: REMOTE ? 'remote' : 'local',
     mine: REMOTE ? r.user_id === myId : true,
@@ -259,7 +259,7 @@ export async function uploadPhoto({
   tag = '',
   year = '',
   subjectRoll = null,
-  visibility = 'public',
+  visibility = 'batch',
 }) {
   const user = getState().user;
   if (REMOTE && !user) throw new Error('Please sign in to upload photos.');
@@ -428,7 +428,7 @@ export function evictPhotoCache(photoIds = []) {
   if (livePhotos.length !== before) emit();
 }
 
-export function syncPhotoVisibilityCache(photoIds = [], visibility = 'public') {
+export function syncPhotoVisibilityCache(photoIds = [], visibility = 'batch') {
   const ids = new Set(photoIds);
   if (!ids.size) return;
   const vis = visibility === 'batch' ? 'batch' : 'public';

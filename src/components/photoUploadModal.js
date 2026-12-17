@@ -61,8 +61,8 @@ export function renderPhotoUploadModal() {
           <div>
             <label for="up-vis">Visibility</label>
             <select id="up-vis" name="visibility">
+              <option value="batch" selected>🔒 Batch 2081 Only (signed-in students)</option>
               <option value="public">🌐 Public (anyone visiting hub)</option>
-              <option value="batch">🔒 Batch 2081 Only (signed-in students)</option>
             </select>
           </div>
         </div>
@@ -171,7 +171,7 @@ export function renderPhotoUploadModal() {
         tag: String(fd.get('tag') || album.tag),
         year: album.year,
         subjectRoll,
-        visibility: String(fd.get('visibility') || 'public'),
+        visibility: String(fd.get('visibility') || 'batch'),
       });
       close();
     } catch (ex) {
