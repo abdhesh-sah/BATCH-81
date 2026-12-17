@@ -19,8 +19,6 @@ const MILESTONES = [
     marginTop: 'We were so young!',
     marginBot: 'Orientation day',
     sticky: 'Remember when we got lost in Block C?',
-    image: 'images/abx1.jpg',
-    miniImage: 'images/abx1.jpg',
     bw: false,
   },
   {
@@ -36,8 +34,6 @@ const MILESTONES = [
     marginTop: 'First Lab Viva!',
     marginBot: 'Backbench prep',
     sticky: 'Who forgot the lab manual again?',
-    image: 'images/abx2.jpeg',
-    miniImage: 'images/abx2.jpeg',
     bw: true,
   },
   {
@@ -53,8 +49,6 @@ const MILESTONES = [
     marginTop: '2 AM debugging',
     marginBot: 'Tea at canteen',
     sticky: 'Wait—it finally compiled!',
-    image: 'images/abx3.jpeg',
-    miniImage: 'images/abx3.jpeg',
     bw: false,
   },
   {
@@ -70,8 +64,6 @@ const MILESTONES = [
     marginTop: 'Demo day sprint!',
     marginBot: 'Field trip memories',
     sticky: 'One more group photo before viva!',
-    image: 'images/abx4.jpg',
-    miniImage: 'images/abx4.jpg',
     bw: false,
   },
   {
@@ -87,8 +79,6 @@ const MILESTONES = [
     marginTop: 'We made it!',
     marginBot: 'Class of ’81',
     sticky: 'Stay in touch, everyone!',
-    image: 'images/abx5.jpeg',
-    miniImage: 'images/abx5.jpeg',
     bw: false,
   },
 ];
@@ -180,17 +170,21 @@ export function renderJourney(root, list = students, query = '') {
               </div>
 
               <div class="jt-polaroid-stage">
-                <button type="button" class="jt-polaroid ${photoLeft ? 'tilt-l' : 'tilt-r'}" data-jt-photo="${idx}" aria-label="Preview ${esc(m.caption)}">
+                <button type="button" class="jt-polaroid ${photoLeft ? 'tilt-l' : 'tilt-r'}" ${m.image ? `data-jt-photo="${idx}" aria-label="Preview ${esc(m.caption)}"` : 'disabled aria-label="No photo yet"'}>
                   <span class="jt-tape-top" aria-hidden="true"></span>
                   <span class="jt-clip" aria-hidden="true"></span>
                   <span class="jt-washi-corner" aria-hidden="true"></span>
                   <span class="jt-photo-frame">
-                    <img class="${m.bw ? 'is-bw' : ''}" src="${esc(m.image)}" alt="${esc(m.caption)}" loading="lazy" />
+                    ${m.image
+                      ? `<img class="${m.bw ? 'is-bw' : ''}" src="${esc(m.image)}" alt="${esc(m.caption)}" loading="lazy" />`
+                      : '<span class="jt-photo-empty">No photo yet</span>'}
                   </span>
                   <span class="jt-caption">${esc(m.caption)}</span>
                 </button>
                 <div class="jt-mini-polaroid" aria-hidden="true">
-                  <img src="${esc(m.miniImage)}" alt="" loading="lazy" />
+                  ${m.miniImage
+                    ? `<img src="${esc(m.miniImage)}" alt="" loading="lazy" />`
+                    : '<span class="jt-mini-empty"></span>'}
                 </div>
               </div>
             </div>`;
@@ -253,15 +247,20 @@ export function renderJourney(root, list = students, query = '') {
   wrap.addEventListener('click', (e) => {
     const photoBtn = e.target.closest('[data-jt-photo]');
     if (photoBtn) {
-      openLightbox({
-        items: MILESTONES.map((m) => ({
-          src: m.image,
-          alt: m.caption,
-          title: `${m.year} — ${m.title}`,
-          subtitle: m.caption,
-        })),
-        index: Number(photoBtn.dataset.jtPhoto),
-      });
+      const targetMilestone = MILESTONES[Number(photoBtn.dataset.jtPhoto)];
+      const withPhotos = MILESTONES.filter((m) => m.image);
+      const lbIdx = withPhotos.indexOf(targetMilestone);
+      if (lbIdx >= 0) {
+        openLightbox({
+          items: withPhotos.map((m) => ({
+            src: m.image,
+            alt: m.caption,
+            title: `${m.year} — ${m.title}`,
+            subtitle: m.caption,
+          })),
+          index: lbIdx,
+        });
+      }
       return;
     }
 

@@ -267,6 +267,15 @@
   border-radius: 3px;
   cursor: default;
 }
+.wall-photo-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #ede6d6;
+  color: #7c7161;
+  font-size: 13px;
+}
 .wall-tape {
   position: absolute;
   top: -10px;

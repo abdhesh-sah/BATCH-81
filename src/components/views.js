@@ -86,7 +86,7 @@ function deptPhotos(allInDept) {
       if (pics.length >= 6) return pics;
     }
   }
-  return pics.length ? pics : ['images/abx1.jpg', 'images/abx2.jpeg'];
+  return pics;
 }
 
 function studentHighlight(s) {
@@ -148,11 +148,11 @@ function classroomCardHtml(dept, allInDept, matchedCount, hasQuery, isCollage) {
   const collageHtml = isCollage ? `
     <div class="cr-collage" aria-hidden="true">
       <div class="cr-polaroid-back">
-        <img src="${esc(pics[1] || pics[0])}" alt="" loading="lazy" />
+        ${(pics[1] || pics[0]) ? `<img src="${esc(pics[1] || pics[0])}" alt="" loading="lazy" />` : '<span class="cr-photo-empty"></span>'}
       </div>
       <div class="cr-polaroid-front">
         ${meta.ornament === 'clip' ? '<span class="cr-paperclip"></span>' : '<span class="cr-tape"></span>'}
-        <div class="cr-polaroid-img"><img src="${esc(pics[0])}" alt="" loading="lazy" /></div>
+        <div class="cr-polaroid-img">${pics[0] ? `<img src="${esc(pics[0])}" alt="" loading="lazy" />` : '<span class="cr-photo-empty">No photo yet</span>'}</div>
         ${meta.ornament === 'note'
           ? `<span class="cr-sticky-note">${esc(meta.caption)}</span>`
           : `<span class="cr-polaroid-cap">${esc(meta.caption)}</span>`}
@@ -201,18 +201,19 @@ export function renderRoster(root, list = students, query = '') {
   if (!ui.classroom) {
     const isCollage = ui.layout === 'collage';
     const visibleDepts = ui.filterDept === 'all' ? DEPT_ORDER : DEPT_ORDER.filter((d) => d === ui.filterDept);
+    const heroPics = deptPhotos(students);
 
     root.innerHTML = `
       <div class="page cr-page">
         <section class="cr-hero-stage">
           <div class="cr-corner-scrap cr-scrap-l" aria-hidden="true">
-            <div class="cr-bg-polaroid p1"><img src="images/abx1.jpg" alt="" /></div>
-            <div class="cr-bg-polaroid p2"><img src="images/abx2.jpeg" alt="" /></div>
+            ${heroPics[0] ? `<div class="cr-bg-polaroid p1"><img src="${esc(heroPics[0])}" alt="" /></div>` : ''}
+            ${heroPics[1] ? `<div class="cr-bg-polaroid p2"><img src="${esc(heroPics[1])}" alt="" /></div>` : ''}
           </div>
           <div class="cr-corner-scrap cr-scrap-r" aria-hidden="true">
             <div class="cr-batch-tag">Batch ${CONFIG.batch}</div>
-            <div class="cr-bg-polaroid p3"><img src="images/abx3.jpeg" alt="" /></div>
-            <div class="cr-bg-polaroid p4"><img src="images/abx4.jpg" alt="" /></div>
+            ${heroPics[2] ? `<div class="cr-bg-polaroid p3"><img src="${esc(heroPics[2])}" alt="" /></div>` : ''}
+            ${heroPics[3] ? `<div class="cr-bg-polaroid p4"><img src="${esc(heroPics[3])}" alt="" /></div>` : ''}
           </div>
 
           <header class="cr-hero">
@@ -339,14 +340,14 @@ export function renderRoster(root, list = students, query = '') {
           const isSingle = benchStudents.length === 1;
           const scrap = BENCH_SCRAPS[idx % BENCH_SCRAPS.length];
           const benchPhotoIdx = roomCollagePhotos.findIndex((p) => p.student.bench === bNum);
-          const scrapPhoto = benchPhotoIdx >= 0 ? roomCollagePhotos[benchPhotoIdx].src : roomPics[idx % roomPics.length];
+          const scrapPhoto = benchPhotoIdx >= 0 ? roomCollagePhotos[benchPhotoIdx].src : (roomPics.length ? roomPics[idx % roomPics.length] : null);
           const scrapHtml = !allSingleSeat && idx < orderedBenchNums.length - 1
             ? `<div class="cr-bench-scraps" aria-hidden="${benchPhotoIdx < 0 ? 'true' : 'false'}">
                 ${benchPhotoIdx >= 0
                   ? `<button type="button" class="cr-scrap-polaroid" data-room-lb="${benchPhotoIdx}" title="Preview bench memory">`
                   : '<div class="cr-scrap-polaroid">'}
                   <span class="cr-tape"></span>
-                  <div class="cr-scrap-img"><img src="${esc(scrapPhoto)}" alt="" loading="lazy" /></div>
+                  <div class="cr-scrap-img">${scrapPhoto ? `<img src="${esc(scrapPhoto)}" alt="" loading="lazy" />` : '<span class="cr-photo-empty">No photo yet</span>'}</div>
                   <span class="cr-scrap-cap">${esc(scrap.caption)}</span>
                 ${benchPhotoIdx >= 0 ? '</button>' : '</div>'}
                 <span class="cr-scrap-sticky">
@@ -430,7 +431,7 @@ export function renderRoster(root, list = students, query = '') {
           </div>
           <div class="cr-wall-polaroid">
             <span class="cr-tape"></span>
-            <div class="cr-wall-polaroid-img"><img src="${esc(roomPics[0])}" alt="" loading="lazy" /></div>
+            <div class="cr-wall-polaroid-img">${roomPics[0] ? `<img src="${esc(roomPics[0])}" alt="" loading="lazy" />` : '<span class="cr-photo-empty">No photo yet</span>'}</div>
           </div>
           <div class="cr-wall-notesheet">
             <span class="cr-tape"></span>

@@ -39,6 +39,7 @@ describe('applyProfileOverrides', () => {
     expect(student.specialization).toBe('');
     expect(student.linkedin).toBe('');
     expect(student.avatar).toBe(staticAvatar);
+    expect(avatarSrc(student)).toBe('defaults/flower-072.jpg');
   });
 });
 

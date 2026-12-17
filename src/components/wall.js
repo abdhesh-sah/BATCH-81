@@ -16,17 +16,15 @@ let bound = false;
 const SEED_MEMORIES = [
   {
     id: 'seed-pokhara',
-    kind: 'polaroid',
-    category: 'photos',
-    tags: ['photos'],
-    image: 'images/abx1.jpg',
-    caption: 'First Year Project (Patan!) 🏔',
+    kind: 'sticky',
+    category: 'banter',
+    tags: ['sticky', 'banter'],
+    tone: 1,
+    body: 'First Year Project (Patan!) 🏔',
     authorRoll: 'ACE081BCE004',
     authorLabel: 'Dikshant',
     likes: 42,
-    comments: 8,
     at: '2026-11-18T10:30:00Z',
-    tape: 'center',
   },
   {
     id: 'seed-bei-power',
@@ -43,17 +41,15 @@ const SEED_MEMORIES = [
   },
   {
     id: 'seed-room204',
-    kind: 'polaroid',
+    kind: 'sticky',
     category: 'latenights',
-    tags: ['photos', 'latenights'],
-    image: 'images/abx2.jpeg',
-    caption: 'Room 204: 3 AM before project submission! 💻🍕',
+    tags: ['sticky', 'latenights'],
+    tone: 0,
+    body: 'Room 204: 3 AM before project submission! 💻🍕',
     authorRoll: 'ACE081BCT001',
     authorLabel: 'Aaditya',
     likes: 58,
-    comments: 14,
     at: '2026-11-20T03:00:00Z',
-    tape: 'center',
   },
   {
     id: 'seed-bct-crew',
@@ -70,17 +66,15 @@ const SEED_MEMORIES = [
   },
   {
     id: 'seed-canteen',
-    kind: 'polaroid',
+    kind: 'sticky',
     category: 'banter',
-    tags: ['photos', 'banter'],
-    image: 'images/abx3.jpeg',
-    caption: 'Canteen tea & endless samosa debates ☕',
+    tags: ['sticky', 'banter'],
+    tone: 2,
+    body: 'Canteen tea & endless samosa debates ☕',
     authorRoll: 'ACE081BCT005',
     authorLabel: 'Aaradhya',
     likes: 36,
-    comments: 6,
     at: '2026-11-22T11:10:00Z',
-    tape: 'clip',
   },
   {
     id: 'seed-aakriti-notes',
@@ -130,17 +124,15 @@ const SEED_MEMORIES = [
   },
   {
     id: 'seed-farewell',
-    kind: 'polaroid',
-    category: 'photos',
-    tags: ['photos'],
-    image: 'images/abx4.jpg',
-    caption: 'Batch 2081 Farewell 🎓',
+    kind: 'sticky',
+    category: 'banter',
+    tags: ['sticky', 'banter'],
+    tone: 3,
+    body: 'Batch 2081 Farewell 🎓',
     authorRoll: 'ACE081BEL001',
     authorLabel: 'Bishwendra',
     likes: 89,
-    comments: 22,
     at: '2026-11-27T17:45:00Z',
-    tape: 'center',
   },
   {
     id: 'seed-oscilloscope',
@@ -169,17 +161,15 @@ const SEED_MEMORIES = [
   },
   {
     id: 'seed-lab-sprint',
-    kind: 'polaroid',
+    kind: 'sticky',
     category: 'latenights',
-    tags: ['photos', 'latenights'],
-    image: 'images/abx5.jpeg',
-    caption: 'Demo day prep & endless coffee cups ☕⚡',
+    tags: ['sticky', 'latenights'],
+    tone: 1,
+    body: 'Demo day prep & endless coffee cups ☕⚡',
     authorRoll: 'ACE081BCT004',
     authorLabel: 'Aalok Sah',
     likes: 25,
-    comments: 5,
     at: '2026-11-30T21:10:00Z',
-    tape: 'center',
   },
   {
     id: 'seed-autocad-doodle',
@@ -275,7 +265,7 @@ function itemHtml(item, user) {
         ${canEdit ? `<button type="button" class="note-edit" data-edit-post="${esc(item.id)}" title="Edit post (admin)" aria-label="Edit this polaroid">✎</button>` : ''}
         ${canDelete ? `<button type="button" class="note-del" data-del-post="${esc(item.id)}" title="${item.mine ? 'Delete your polaroid' : 'Delete (admin)'}" aria-label="Delete this polaroid">✕</button>` : ''}
         <button type="button" class="wall-photo-btn" data-wall-photo="${esc(item.id)}" aria-label="Preview ${esc(item.caption)}">
-          <img src="${esc(item.image)}" alt="${esc(item.caption)}" loading="lazy" />
+          ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.caption)}" loading="lazy" />` : '<span class="wall-photo-empty">No photo yet</span>'}
         </button>
         <p class="wall-photo-cap">${item.visibility === 'batch' ? '🔒 ' : ''}${esc(item.caption)}</p>
         <footer class="wall-photo-meta">
@@ -422,7 +412,7 @@ function draw(root, list, query) {
     ? shown.map((it) => itemHtml(it, user)).join('') + (ui.filter === 'all' && !q ? quickCardHtml : '')
     : `<div class="empty"><b>No memories match this filter</b><p>Try another category or clear the search.</p></div>`;
 
-  const photoItems = allItems.filter((it) => it.kind === 'polaroid');
+  const photoItems = allItems.filter((it) => it.kind === 'polaroid' && it.image);
 
   root.innerHTML = `
   <div class="page wall-page">

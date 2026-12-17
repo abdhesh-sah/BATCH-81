@@ -52,15 +52,6 @@ export const YEAR_META = {
 
 export const TAG_LIST = ['all', 'Campus', 'Lab', 'Trip', 'Festival', 'Project', 'Canteen', 'Exam', 'Farewell'];
 
-const FEATURED_BY_SRC = {
-  'images/abx1.jpg': { albumId: 'courtyard-hangout', title: 'Campus Courtyard Hangout', badge: 'Campus' },
-  'images/abx2.jpeg': { albumId: 'late-night-submit', title: 'Late night Project Submission', badge: 'Lab' },
-  'images/abx3.jpeg': { albumId: 'canteen-debates', title: 'Canteen Samosa Debates', badge: 'Canteen' },
-  'images/abx4.jpg': { albumId: 'farewell-hug', title: 'Farewell Day Group Hug', badge: 'Farewell' },
-  'images/abx5.jpeg': { albumId: 'cultural-fest', title: 'Batch 2081 Cultural Fest', badge: 'Festival' },
-  'images/abx6.jpeg': { albumId: 'microcontroller-viva', title: 'Microcontroller Lab Viva', badge: 'Lab' },
-};
-
 const COLS = 'id,user_id,owner_roll,subject_roll,storage_path,url,album_id,tag,year,dept,title,caption,visibility,width,height,size_bytes,created_at';
 const isMissingTable = (e) => e?.code === 'PGRST205' || e?.code === '42P01' || /could not find the table|does not exist/i.test(e?.message || '');
 
@@ -89,30 +80,6 @@ function albumById(id) {
 }
 
 function buildStaticPhoto(src, student, photoIdx) {
-  const featured = FEATURED_BY_SRC[src];
-  if (featured) {
-    const album = albumById(featured.albumId);
-    return {
-      id: `static:${student.roll}:${photoIdx}`,
-      src,
-      student,
-      ownerRoll: student.roll,
-      subjectRoll: student.roll,
-      album,
-      tag: album.tag,
-      year: album.year,
-      dept: student.dept,
-      badge: featured.badge,
-      title: featured.title,
-      caption: album.subtitle,
-      visibility: 'public',
-      featured: true,
-      source: 'static',
-      mine: false,
-      storagePath: null,
-      createdAt: null,
-    };
-  }
   const h = hashStr(`${student.roll}:${photoIdx}:${src}`);
   const album = ALBUMS[h % ALBUMS.length];
   return {

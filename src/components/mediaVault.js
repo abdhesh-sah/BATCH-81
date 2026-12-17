@@ -429,7 +429,7 @@ export function renderMedia(root, list = students) {
                 ${
                   thumbs.length
                     ? thumbs.map((t, i) => `<img src="${esc(t.src)}" alt="" class="alb-img-${i}" loading="lazy" decoding="async" />`).join('')
-                    : '<div class="vault-album-empty">No matching photos</div>'
+                    : '<div class="vault-album-empty">No photo yet</div>'
                 }
                 <span class="vault-album-year">${esc(alb.year)} · ${esc(alb.tag)}</span>
               </div>
@@ -451,7 +451,9 @@ export function renderMedia(root, list = students) {
         <div class="vault-margin-polaroid">
           <span class="vault-binder-clip"></span>
           <div class="vault-mp-frame">
-            <img src="${esc(miniThumbs[0]?.src || 'images/abx1.jpg')}" alt="" loading="lazy" />
+            ${miniThumbs[0]?.src
+              ? `<img src="${esc(miniThumbs[0].src)}" alt="" loading="lazy" />`
+              : '<span class="vault-mp-empty">No photo yet</span>'}
           </div>
         </div>
         <aside class="vault-margin-sticky">
@@ -483,10 +485,10 @@ export function renderMedia(root, list = students) {
               <small>${t.sub}</small>
             </span>
             ${
-              t.extraClass === 'has-polaroids'
+              t.extraClass === 'has-polaroids' && miniThumbs.length
                 ? `<span class="vault-tile-polaroids" aria-hidden="true">
-                    <img src="${esc(miniThumbs[0]?.src || 'images/abx1.jpg')}" alt="" class="p-back" />
-                    <img src="${esc(miniThumbs[1]?.src || 'images/abx2.jpeg')}" alt="" class="p-front" />
+                    ${miniThumbs[0] ? `<img src="${esc(miniThumbs[0].src)}" alt="" class="p-back" />` : ''}
+                    ${miniThumbs[1] ? `<img src="${esc(miniThumbs[1].src)}" alt="" class="p-front" />` : ''}
                   </span>`
                 : t.extraClass === 'has-sticky'
                   ? `<span class="vault-tile-sticky" aria-hidden="true"><i></i><i></i><i></i></span>`

@@ -2757,6 +2757,27 @@ body[data-view="journey"] {
 .jt-photo-frame img.is-bw {
   filter: grayscale(100%) contrast(1.06);
 }
+.jt-photo-empty,
+.cr-photo-empty,
+.vault-mp-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 8px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #7c7161;
+  background: #ede6d6;
+}
+.jt-mini-empty {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #ede6d6;
+}
 .jt-caption {
   display: block;
   margin-top: 11px;
@@ -3472,7 +3493,8 @@ body[data-view="roster"] {
   transform: rotate(-8deg);
   opacity: 0.92;
 }
-.cr-polaroid-back img {
+.cr-polaroid-back img,
+.cr-polaroid-back .cr-photo-empty {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
