@@ -4,6 +4,7 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VIT
 
 export const REMOTE = Boolean(url && key);
 export const GOOGLE_LOGIN = REMOTE && import.meta.env.VITE_GOOGLE_LOGIN === 'true';
+export const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 
 let clientPromise;
 /** Lazy-loads the Supabase SDK so local mode doesn't ship it. */

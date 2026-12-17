@@ -11,7 +11,7 @@ import {
   suggestEmailForStudent,
   verifyCode,
 } from '../lib/auth.js';
-import { GOOGLE_LOGIN, REMOTE } from '../lib/supabase.js';
+import { GOOGLE_LOGIN, REMOTE, TURNSTILE_SITE_KEY } from '../lib/supabase.js';
 import { getState, setState } from '../state.js';
 import { $, esc } from '../utils/dom.js';
 import { avatarImg, byRoll, deptName, students } from '../utils/students.js';
@@ -29,6 +29,82 @@ const ui = {
 };
 
 let resendTimer = null;
+let captchaToken = '';
+let turnstileWidgetId = null;
+let turnstileContainer = null;
+let turnstileScriptPromise = null;
+
+const captchaEnabled = REMOTE && Boolean(TURNSTILE_SITE_KEY);
+
+function removeTurnstileWidget() {
+  captchaToken = '';
+  if (turnstileWidgetId !== null && window.turnstile) {
+    window.turnstile.remove(turnstileWidgetId);
+  }
+  turnstileWidgetId = null;
+  turnstileContainer = null;
+}
+
+function resetTurnstileWidget() {
+  captchaToken = '';
+  if (turnstileWidgetId !== null && turnstileContainer?.isConnected && window.turnstile) {
+    window.turnstile.reset(turnstileWidgetId);
+  }
+}
+
+function loadTurnstile() {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  if (!turnstileScriptPromise) {
+    turnstileScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => window.turnstile
+        ? resolve(window.turnstile)
+        : reject(new Error('Cloudflare Turnstile did not initialize.'));
+      script.onerror = () => reject(new Error('Could not load Cloudflare Turnstile.'));
+      document.head.appendChild(script);
+    });
+  }
+  return turnstileScriptPromise;
+}
+
+async function mountTurnstile(root) {
+  const container = root.querySelector('#auth-turnstile');
+  if (!container) return;
+  try {
+    const turnstile = await loadTurnstile();
+    if (!container.isConnected) return;
+    turnstileWidgetId = turnstile.render(container, {
+      sitekey: TURNSTILE_SITE_KEY,
+      callback: (token) => { captchaToken = token; },
+      'expired-callback': () => { captchaToken = ''; },
+      'error-callback': () => {
+        captchaToken = '';
+        const error = root.querySelector('#auth-captcha-error');
+        if (error) error.textContent = 'The CAPTCHA could not be verified. Reload it and try again.';
+      },
+    });
+    turnstileContainer = container;
+  } catch (error) {
+    turnstileScriptPromise = null;
+    const errorEl = root.querySelector('#auth-captcha-error');
+    if (errorEl) errorEl.textContent = error.message;
+  }
+}
+
+function getCaptchaToken() {
+  if (!captchaEnabled) return undefined;
+  if (!captchaToken) throw new Error('Complete the Cloudflare Turnstile check before continuing.');
+  return captchaToken;
+}
+
+function captchaMarkup() {
+  return captchaEnabled
+    ? '<div class="auth-captcha"><div id="auth-turnstile"></div><p id="auth-captcha-error" role="status"></p></div>'
+    : '';
+}
 
 function startResendCooldown(root) {
   clearInterval(resendTimer);
@@ -52,6 +128,7 @@ export function renderAuth() {
   const root = $('#auth-root');
   if (!root) return;
   if (!getState().authOpen) {
+    removeTurnstileWidget();
     clearInterval(resendTimer);
     resendTimer = null;
     root.innerHTML = '';
@@ -85,6 +162,7 @@ function studentPreviewHtml(emailOrRoll) {
 }
 
 function draw(root) {
+  removeTurnstileWidget();
   const err = ui.msg || getState().authError;
   const remembered = getRememberedEmails();
 
@@ -144,6 +222,7 @@ function draw(root) {
         <label for="auth-email-in">College email</label>
         <input id="auth-email-in" type="email" list="auth-student-lookup" inputmode="email" autocomplete="email" placeholder="name.ace081bei004@acem.edu.np" value="${esc(ui.email)}" required />
         <div id="auth-preview-slot">${studentPreviewHtml(ui.email)}</div>
+        ${captchaMarkup()}
         <button class="btn primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Sending link…' : 'Send password reset link'}</button>
         <button type="button" class="auth-link" data-pass-mode="signin">Back to Password Sign In</button>
       </form>`
@@ -156,6 +235,7 @@ function draw(root) {
           <input id="auth-pass-in" type="password" autocomplete="${ui.passMode === 'signup' ? 'new-password' : 'current-password'}" placeholder="••••••••" minlength="6" required />
           <button type="button" class="auth-eye" data-toggle-pass aria-label="Show password">Show</button>
         </div>
+        ${captchaMarkup()}
         <button class="btn primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Please wait…' : (ui.passMode === 'signup' ? 'Create ACEM Account' : 'Sign in with Password')}</button>
         <div class="auth-sublinks">
           <button type="button" class="auth-link" data-pass-mode="${ui.passMode === 'signup' ? 'signin' : 'signup'}">${ui.passMode === 'signup' ? 'Already have a password? Sign in' : 'First time? Create password'}</button>
@@ -168,12 +248,14 @@ function draw(root) {
         <label for="auth-email-in">College email</label>
         <input id="auth-email-in" type="email" list="auth-student-lookup" inputmode="email" autocomplete="email" placeholder="name.ace081bei004@acem.edu.np" value="${esc(ui.email)}" required />
         <div id="auth-preview-slot">${studentPreviewHtml(ui.email)}</div>
+        ${captchaMarkup()}
         <button class="btn primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Sending code…' : 'Email me a login code'}</button>
       </form>`
     : `<form id="auth-code" novalidate>
         <p class="auth-sent">We sent a one-time code &amp; magic link to <b>${esc(ui.email)}</b>. Check spam if you don't see it within a minute.</p>
         <label for="auth-code-in">6–8 digit code</label>
         <input id="auth-code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" required />
+        ${captchaMarkup()}
         <button class="btn primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Verifying…' : 'Verify & Sign in'}</button>
         <div class="auth-sublinks">
           <button type="button" id="auth-resend" class="auth-link" ${ui.resendLeft > 0 ? 'disabled' : ''}>${ui.resendLeft > 0 ? `Resend code (${ui.resendLeft}s)` : 'Resend code'}</button>
@@ -210,6 +292,7 @@ function draw(root) {
       <p class="auth-note">Format: <code>name.ace081bei004@acem.edu.np</code>. Start typing your name or roll above for email suggestions. Only verified ACEM Batch 2081 students can sign in.</p>
     </div>
   </div>`;
+  if (captchaEnabled) mountTurnstile(root);
 
   const close = () => setState({ authOpen: false, authError: '' });
   root.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', (e) => { if (e.target === el) close(); }));
@@ -275,16 +358,20 @@ function draw(root) {
 
   $('#auth-resend', root)?.addEventListener('click', async () => {
     if (ui.resendLeft > 0 || ui.busy) return;
-    ui.busy = true; ui.msg = ''; draw(root);
+    let token;
+    try { token = getCaptchaToken(); } catch (captchaError) { ui.msg = captchaError.message; return draw(root); }
+    ui.busy = true; ui.msg = '';
     try {
-      await sendCode(ui.email);
+      await sendCode(ui.email, token);
       ui.info = 'New code sent!';
       startResendCooldown(root);
     } catch (err2) {
       ui.msg = err2.message;
+    } finally {
+      resetTurnstileWidget();
+      ui.busy = false;
+      if (getState().authOpen) draw(root);
     }
-    ui.busy = false;
-    draw(root);
   });
 
   root.querySelector('#auth-password-form')?.addEventListener('submit', async (e) => {
@@ -297,22 +384,28 @@ function draw(root) {
       setState({ authError: '' });
       return draw(root);
     }
-    ui.busy = true; draw(root);
+    let token;
+    try { token = getCaptchaToken(); } catch (captchaError) { ui.msg = captchaError.message; return draw(root); }
+    ui.busy = true;
+    const submit = root.querySelector('#auth-password-form .primary');
+    if (submit) { submit.disabled = true; submit.textContent = 'Please wait…'; }
     try {
       if (ui.passMode === 'signup') {
-        const res = await signUpWithPassword(email, pass);
+        const res = await signUpWithPassword(email, pass, token);
         if (res.needsConfirmation) {
           ui.info = 'Account created! Check your ACEM email to confirm, then sign in.';
           ui.passMode = 'signin';
         }
       } else {
-        await signInWithPassword(email, pass);
+        await signInWithPassword(email, pass, token);
       }
     } catch (err2) {
       ui.msg = err2.message;
+    } finally {
+      resetTurnstileWidget();
+      ui.busy = false;
+      if (getState().authOpen) draw(root);
     }
-    ui.busy = false;
-    if (getState().authOpen) draw(root);
   });
 
   root.querySelector('#auth-forgot')?.addEventListener('submit', async (e) => {
@@ -323,15 +416,21 @@ function draw(root) {
       ui.msg = 'Use your ACEM college email, e.g. name.ace081bei004@acem.edu.np';
       return draw(root);
     }
-    ui.busy = true; draw(root);
+    let token;
+    try { token = getCaptchaToken(); } catch (captchaError) { ui.msg = captchaError.message; return draw(root); }
+    ui.busy = true;
+    const submit = root.querySelector('#auth-forgot .primary');
+    if (submit) { submit.disabled = true; submit.textContent = 'Sending link…'; }
     try {
-      await sendPasswordReset(email);
+      await sendPasswordReset(email, token);
       ui.info = 'Password reset link sent! Open it from your ACEM inbox to set a new password.';
     } catch (err2) {
       ui.msg = err2.message;
+    } finally {
+      resetTurnstileWidget();
+      ui.busy = false;
+      if (getState().authOpen) draw(root);
     }
-    ui.busy = false;
-    draw(root);
   });
 
   root.querySelector('#auth-email')?.addEventListener('submit', async (e) => {
@@ -343,15 +442,22 @@ function draw(root) {
       setState({ authError: '' });
       return draw(root);
     }
-    ui.busy = true; draw(root);
+    let token;
+    try { token = getCaptchaToken(); } catch (captchaError) { ui.msg = captchaError.message; return draw(root); }
+    ui.busy = true;
+    const submit = root.querySelector('#auth-email .primary');
+    if (submit) { submit.disabled = true; submit.textContent = 'Sending code…'; }
     try {
-      await sendCode(email);
+      await sendCode(email, token);
       ui.otpStep = 'code';
       startResendCooldown(root);
     } catch (err2) {
       ui.msg = err2.message;
+    } finally {
+      resetTurnstileWidget();
+      ui.busy = false;
+      if (getState().authOpen) draw(root);
     }
-    ui.busy = false; draw(root);
     $(ui.otpStep === 'code' ? '#auth-code-in' : '#auth-email-in', root)?.focus();
   });
 
@@ -362,14 +468,22 @@ function draw(root) {
       ui.msg = 'Enter the 6–8 digit code from the email.';
       return draw(root);
     }
-    ui.busy = true; ui.msg = ''; draw(root);
+    let token;
+    try { token = getCaptchaToken(); } catch (captchaError) { ui.msg = captchaError.message; return draw(root); }
+    ui.busy = true; ui.msg = '';
+    const submit = root.querySelector('#auth-code .primary');
+    if (submit) { submit.disabled = true; submit.textContent = 'Verifying…'; }
     try {
-      await verifyCode(ui.email, code);
+      await verifyCode(ui.email, code, token);
     } catch (err2) {
       ui.msg = err2.message;
+    } finally {
+      resetTurnstileWidget();
       ui.busy = false;
-      draw(root);
-      $('#auth-code-in', root)?.focus();
+      if (getState().authOpen) {
+        draw(root);
+        $('#auth-code-in', root)?.focus();
+      }
     }
   });
 

@@ -120,39 +120,48 @@ export async function initAuth() {
   client.auth.onAuthStateChange((evt, session) => { setTimeout(() => apply(session, client, evt), 0); });
 }
 
-export async function sendCode(email) {
+export async function sendCode(email, captchaToken) {
   const clean = email.trim().toLowerCase();
   if (!rollFromEmail(clean)) throw new Error(BAD_EMAIL);
   const client = await getClient();
   const { error } = await client.auth.signInWithOtp({
     email: clean,
-    options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname },
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: location.origin + location.pathname,
+      ...(captchaToken ? { captchaToken } : {}),
+    },
   });
   if (error) throw new Error(friendly(error));
   rememberEmail(clean);
 }
 
-export async function verifyCode(email, token) {
+export async function verifyCode(email, token, captchaToken) {
   const client = await getClient();
   const { error } = await client.auth.verifyOtp({
     email: email.trim().toLowerCase(),
     token: token.trim(),
     type: 'email',
+    ...(captchaToken ? { options: { captchaToken } } : {}),
   });
   if (error) throw new Error(friendly(error));
 }
 
-export async function signInWithPassword(email, password) {
+export async function signInWithPassword(email, password, captchaToken) {
   const clean = email.trim().toLowerCase();
   if (!rollFromEmail(clean)) throw new Error(BAD_EMAIL);
   if (!password) throw new Error('Enter your password.');
   const client = await getClient();
-  const { error } = await client.auth.signInWithPassword({ email: clean, password });
+  const { error } = await client.auth.signInWithPassword({
+    email: clean,
+    password,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
+  });
   if (error) throw new Error(friendly(error));
   rememberEmail(clean);
 }
 
-export async function signUpWithPassword(email, password) {
+export async function signUpWithPassword(email, password, captchaToken) {
   const clean = email.trim().toLowerCase();
   if (!rollFromEmail(clean)) throw new Error(BAD_EMAIL);
   if (!password || password.length < 6) throw new Error('Choose a password with at least 6 characters.');
@@ -160,19 +169,23 @@ export async function signUpWithPassword(email, password) {
   const { data, error } = await client.auth.signUp({
     email: clean,
     password,
-    options: { emailRedirectTo: location.origin + location.pathname },
+    options: {
+      emailRedirectTo: location.origin + location.pathname,
+      ...(captchaToken ? { captchaToken } : {}),
+    },
   });
   if (error) throw new Error(friendly(error));
   rememberEmail(clean);
   return { needsConfirmation: !data.session };
 }
 
-export async function sendPasswordReset(email) {
+export async function sendPasswordReset(email, captchaToken) {
   const clean = email.trim().toLowerCase();
   if (!rollFromEmail(clean)) throw new Error(BAD_EMAIL);
   const client = await getClient();
   const { error } = await client.auth.resetPasswordForEmail(clean, {
     redirectTo: location.origin + location.pathname,
+    ...(captchaToken ? { captchaToken } : {}),
   });
   if (error) throw new Error(friendly(error));
 }
