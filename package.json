@@ -8,10 +8,12 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "import:sheet": "node scripts/import-sheet.mjs"
   },
   "devDependencies": {
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0"

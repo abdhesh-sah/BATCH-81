@@ -163,9 +163,7 @@ body[data-mode="class"] .nav-link.active {
 }
 body[data-mode="boot"] #header-search,
 body[data-mode="boot"] #replay-btn,
-body[data-mode="class"] #skip-btn {
-  display: none;
-}
+
 .search {
   display: flex;
   align-items: center;

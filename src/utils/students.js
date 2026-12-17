@@ -5,6 +5,10 @@ import { esc } from './dom.js';
 
 export const students = data.filter((s) => String(s.name || '').trim());
 export const DEPT_ORDER = ['BCT', 'BEI', 'BCE', 'BEL'];
+const DEFAULT_FLOWER_IMAGES = Object.freeze(
+  Array.from({ length: 100 }, (_, i) => `defaults/flower-${String(i + 1).padStart(3, '0')}.jpg`)
+);
+export const DEFAULT_PROFILE_PLACEHOLDERS = Object.freeze(DEFAULT_FLOWER_IMAGES.slice(0, 3));
 export const benchLabel = (n) => CONFIG.benches.find((b) => b.id === n)?.label ?? `Bench #${String(n).padStart(2, '0')}`;
 export const deptName = (dept) => CONFIG.departments?.[dept]?.name ?? dept;
 export const byId = (id) => students.find((s) => s.id === id);
@@ -37,18 +41,47 @@ export function fallbackAvatar(name) {
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 }
 
+export function defaultAvatarForRoll(roll) {
+  let hash = 2166136261;
+  for (const char of String(roll || '').trim().toUpperCase()) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return DEFAULT_FLOWER_IMAGES[(hash >>> 0) % DEFAULT_FLOWER_IMAGES.length];
+}
+
+export function avatarFallbackSrc(student) {
+  const roll = String(student?.roll || '').toUpperCase();
+  const staticAvatar = BASE_SNAPSHOT.get(roll)?.avatar;
+  return staticAvatar || (roll ? defaultAvatarForRoll(roll) : fallbackAvatar(student?.name || ''));
+}
+
+export function avatarSrc(student) {
+  return student?.avatar || avatarFallbackSrc(student);
+}
+
 /** <img> markup with built-in fallback (no inline JS globals needed). */
 export function avatarImg(s, cls = '') {
   const name = esc(s.name);
-  return `<img class="${esc(cls)}" src="${esc(s.avatar || fallbackAvatar(s.name))}" alt="${name}" data-fallback="${name}" loading="lazy" />`;
+  return `<img class="${esc(cls)}" src="${esc(avatarSrc(s))}" alt="${name}" data-fallback="${name}" data-fallback-src="${esc(defaultAvatarForRoll(s.roll))}" loading="lazy" />`;
 }
 
-/** Call once: replaces broken images with initials. */
+/** Call once: replaces broken avatars with their deterministic flower, then initials. */
 export function installAvatarFallback() {
   document.addEventListener('error', (e) => {
     const el = e.target;
-    if (el.tagName === 'IMG' && el.dataset.fallback && !el.dataset.failed) {
-      el.dataset.failed = '1';
+    if (el.tagName !== 'IMG' || !el.dataset.fallback || el.dataset.failed === 'initials') return;
+    if (el.dataset.failed === 'flower') {
+      el.dataset.failed = 'initials';
+      el.src = fallbackAvatar(el.dataset.fallback);
+      return;
+    }
+    const flower = el.dataset.fallbackSrc;
+    if (flower && el.getAttribute('src') !== flower) {
+      el.dataset.failed = 'flower';
+      el.src = flower;
+    } else {
+      el.dataset.failed = 'initials';
       el.src = fallbackAvatar(el.dataset.fallback);
     }
   }, true);

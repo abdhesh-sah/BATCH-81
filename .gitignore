@@ -8,4 +8,4 @@ dist
 node_modules
 dist
 .env.local
-./flower
+src/data/students.json.bak

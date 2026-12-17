@@ -10,7 +10,7 @@ import { REMOTE } from '../lib/supabase.js';
 import { getState, setState } from '../state.js';
 import { $, esc } from '../utils/dom.js';
 import { ALLOWED_IMAGE_ACCEPT, formatBytes, MAX_RAW_BYTES, MAX_UPLOAD_BYTES, validateImageFile } from '../utils/imageCompress.js';
-import { byRoll, fallbackAvatar } from '../utils/students.js';
+import { avatarFallbackSrc, avatarSrc, byRoll, defaultAvatarForRoll } from '../utils/students.js';
 
 export function renderProfileEditModal() {
   const root = $('#profile-edit-root') ?? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'profile-edit-root' });
@@ -34,7 +34,7 @@ export function renderProfileEditModal() {
   if (!stu) { root.innerHTML = ''; return; }
 
   let pendingRawAvatarUrl = stu.rawAvatarUrl || '';
-  let pendingPreviewUrl = stu.avatar;
+  let pendingPreviewUrl = avatarSrc(stu);
   const tempUploadedUrls = [];
   let busy = false;
 
@@ -60,7 +60,7 @@ export function renderProfileEditModal() {
           <p class="auth-sub">${isMe ? 'Signed in as' : 'Editing profile for'} <b>${esc(stu.name)}</b> (${esc(stu.roll)}) · ${REMOTE ? 'Updates live for the whole batch' : 'Saved locally in this browser'}</p>
 
           <div class="pe-avatar-row">
-            <img id="pe-avatar-preview" class="pe-avatar-img" src="${esc(pendingPreviewUrl)}" alt="${esc(stu.name)}" data-fallback="${esc(stu.name)}" />
+            <img id="pe-avatar-preview" class="pe-avatar-img" src="${esc(pendingPreviewUrl)}" alt="${esc(stu.name)}" data-fallback="${esc(stu.name)}" data-fallback-src="${esc(defaultAvatarForRoll(stu.roll))}" />
             <div>
               <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                 <label class="btn" for="pe-avatar-file">Change Portrait Photo</label>
@@ -120,7 +120,7 @@ export function renderProfileEditModal() {
 
     $('#pe-avatar-remove', root)?.addEventListener('click', () => {
       pendingRawAvatarUrl = '';
-      pendingPreviewUrl = fallbackAvatar(stu.name);
+      pendingPreviewUrl = avatarFallbackSrc(stu);
       draw();
     });
 

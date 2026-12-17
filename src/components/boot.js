@@ -391,7 +391,7 @@ const hardware = `
 
     <!-- Interactive Power-On Group: Sticky Note + Tactile Push Button -->
     <g id="power-btn" role="button" tabindex="0" aria-label="Power on and initialize classroom" class="power-btn">
-      <circle class="pb-halo" cx="418" cy="180" r="22"/>
+      <circle class="pb-halo" cx="420" cy="170" r="10"/>
       <g transform="translate(418, 180)">
         <line x1="-14" y1="-8" x2="14" y2="-8" stroke="#9aa0a4" stroke-width="2.2"/>
         <line x1="-14" y1="8" x2="14" y2="8" stroke="#9aa0a4" stroke-width="2.2"/>
@@ -405,7 +405,7 @@ const hardware = `
       </g>
 
       <g transform="translate(284, 134) rotate(-2.5)" filter="url(#note-shadow)">
-        <rect x="0" y="0" width="84" height="74" rx="2" fill="#f7ebb3" stroke="#e4d282" stroke-width="1"/>
+        <rect x="-4" y="0" width="89" height="74" rx="2" fill="#f7ebb3" stroke="#e4d282" stroke-width="1"/>
         <path d="M72 74 L84 62 L72 62 Z" fill="#e5d27e"/>
         <text x="42" y="19" text-anchor="middle" class="pb-sticky-txt">“POWER ON!</text>
         <text x="42" y="34" text-anchor="middle" class="pb-sticky-txt">INITIALIZE</text>
@@ -460,7 +460,7 @@ export function renderBoot(root, { onEnter }) {
     </div>
   </section>
   <footer class="boot-foot">
-    <span>ACEM Batch ${CONFIG.batch} · BCT · BEI · BCE · BEL · Kathmandu, Nepal</span>
+    <span>ACEM Batch ${CONFIG.batch}</span>
   </footer>`;
 
   const start = () => runSequence(onEnter);

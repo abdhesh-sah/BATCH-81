@@ -76,7 +76,7 @@ function renderLightbox() {
       </header>
       <div class="vault-lb-stage">
         ${showNav ? '<button class="vault-lb-nav prev" data-lb-step="-1" aria-label="Previous photo">‹</button>' : ''}
-        <img src="${esc(item.src)}" alt="${esc(item.alt || item.title)}" />
+        <img src="${esc(item.src)}" alt="${esc(item.alt || item.title)}" ${item.fallbackName ? `data-fallback="${esc(item.fallbackName)}" data-fallback-src="${esc(item.fallbackSrc || '')}"` : ''} />
         ${showNav ? '<button class="vault-lb-nav next" data-lb-step="1" aria-label="Next photo">›</button>' : ''}
       </div>
       ${item.footerHtml ? `<footer class="vault-lb-foot">${item.footerHtml}</footer>` : ''}

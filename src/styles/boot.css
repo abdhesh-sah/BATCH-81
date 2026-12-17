@@ -240,6 +240,7 @@ body[data-mode="boot"] {
   color: #6b6356;
   text-align: center;
   letter-spacing: 0.01em;
+  display: none;
 }
 
 @media (max-width: 720px) {

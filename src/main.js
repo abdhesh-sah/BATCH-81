@@ -11,7 +11,7 @@ import { $ } from './utils/dom.js';
 import { installAvatarFallback, matches, students } from './utils/students.js';
 import { initHeader, renderHeader } from './components/header.js';
 import { renderBoot, resetBoot } from './components/boot.js';
-import { renderJourney, bindYearbooks } from './components/The JourneyMap.js';
+import { renderJourney, bindYearbooks } from './components/journeyMap.js';
 import { renderYearbook, renderRoster, renderWall, renderMedia } from './components/views.js';
 import { renderModal, initModalKeys } from './components/profileModal.js';
 import { renderNote } from './components/notes.js';

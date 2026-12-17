@@ -32,7 +32,6 @@ export function initHeader({ enterClass, goBoot }) {
     if (getState().mode === 'class') setState({ view: 'journey' });
   });
 
-  $('#skip-btn')?.addEventListener('click', () => enterClass('journey'));
   $('#replay-btn')?.addEventListener('click', goBoot);
 
   $('#sound-btn')?.addEventListener('click', () => {

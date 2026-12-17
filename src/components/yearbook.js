@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 import { getState, setState, subscribe } from '../state.js';
 import { esc } from '../utils/dom.js';
 import { closeLightbox, openLightbox } from '../utils/lightbox.js';
-import { avatarImg, benchLabel, DEPT_ORDER, deptName, fallbackAvatar, students } from '../utils/students.js';
+import { avatarImg, avatarSrc, benchLabel, defaultAvatarForRoll, DEPT_ORDER, deptName, students } from '../utils/students.js';
 import { notesFor, totalNotes } from './notes.js';
 
 const PAGE_SIZE = 48;
@@ -49,10 +49,12 @@ function sortStudents(items, mode) {
 function openPortraitLightbox(items, idx) {
   openLightbox({
     items: items.map((s) => ({
-      src: s.avatar || fallbackAvatar(s.name),
+      src: avatarSrc(s),
       alt: `Portrait of ${s.name}`,
       title: s.name,
       subtitle: `${s.roll} · ${deptName(s.dept)} · ACEM Batch ${CONFIG.batch}`,
+      fallbackName: s.name,
+      fallbackSrc: defaultAvatarForRoll(s.roll),
       studentId: s.id,
       footerHtml: `
         <button class="btn" data-lb-action="datasheet">Open Datasheet</button>
