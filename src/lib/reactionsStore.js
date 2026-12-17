@@ -137,6 +137,9 @@ export async function toggleReaction(type, id, kind = 'heart') {
         else remoteCounts.set(k, prevCount);
       }
       emit();
+      if (/daily reaction limit reached/i.test(err?.message || '')) {
+        throw new Error('Daily reaction limit reached (200). Try again tomorrow.');
+      }
     }
     return failed ? active : !active;
   }

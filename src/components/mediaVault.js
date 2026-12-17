@@ -196,7 +196,12 @@ function openVaultLightbox(items, idx) {
     onAction: async (btn, lbItem) => {
       const act = btn.dataset.lbAction;
       if (act === 'heart' || act === 'bookmark') {
-        await toggleReaction('photo', lbItem.id, act);
+        try {
+          await toggleReaction('photo', lbItem.id, act);
+        } catch (ex) {
+          window.alert(ex.message);
+          return;
+        }
         lbItem.footerHtml = buildLbFooter(lbItem.photoRef, getState().user);
         btn.closest('.vault-lb-foot').innerHTML = lbItem.footerHtml;
         return;
@@ -558,13 +563,21 @@ export function renderMedia(root, list = students) {
 
     const heartBtn = e.target.closest('[data-photo-heart]');
     if (heartBtn) {
-      await toggleReaction('photo', heartBtn.dataset.photoHeart, 'heart');
+      try {
+        await toggleReaction('photo', heartBtn.dataset.photoHeart, 'heart');
+      } catch (ex) {
+        window.alert(ex.message);
+      }
       return;
     }
 
     const saveBtn = e.target.closest('[data-photo-save]');
     if (saveBtn) {
-      await toggleReaction('photo', saveBtn.dataset.photoSave, 'bookmark');
+      try {
+        await toggleReaction('photo', saveBtn.dataset.photoSave, 'bookmark');
+      } catch (ex) {
+        window.alert(ex.message);
+      }
       return;
     }
 

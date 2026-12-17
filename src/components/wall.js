@@ -563,7 +563,11 @@ function draw(root, list, query) {
     }
     const reactBtn = t.closest('[data-react-id]');
     if (reactBtn) {
-      await toggleReaction('wall', reactBtn.dataset.reactId, 'heart');
+      try {
+        await toggleReaction('wall', reactBtn.dataset.reactId, 'heart');
+      } catch (ex) {
+        window.alert(ex.message);
+      }
       return redraw();
     }
     const photoBtn = t.closest('[data-wall-photo]');
