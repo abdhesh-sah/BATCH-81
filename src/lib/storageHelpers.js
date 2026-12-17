@@ -1,5 +1,6 @@
 // Pass in your existing Supabase client. The bucket is private, so public URLs no longer work.
 const BUCKET = 'batch-photos';
+const PROJECT_HOST = 'nkwtzqzgsnmufcxdysjr.supabase.co';
 const SIGNED_URL_TTL_SECONDS = 3600;
 const CACHE_TTL_MS = 50 * 60 * 1000; // refresh 10 min before 1-hour expiry
 
@@ -33,6 +34,30 @@ export function extractStoragePath(raw) {
     /* keep raw segment if malformed percent-encoding */
   }
   return rest || null;
+}
+
+export function isAllowedBatchPhotoUrl(raw, expectedRoll, allowLocalData = false) {
+  const value = String(raw || '').trim();
+  if (!value) return true;
+  if (allowLocalData && /^data:image\/(?:jpeg|png|webp|gif);base64,/i.test(value)) return true;
+
+  const roll = String(expectedRoll || '').trim().toUpperCase();
+  if (!/^ACE081(?:BCT|BEI|BCE|BEL)\d{3}$/.test(roll)) return false;
+
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.hostname !== PROJECT_HOST || url.username || url.password || url.port || url.hash) {
+      return false;
+    }
+
+    const match = /^\/storage\/v1\/object\/(?:public|sign)\/batch-photos\/([^/]+)\/(.+)$/.exec(url.pathname);
+    if (!match || decodeURIComponent(match[1]).toUpperCase() !== roll) return false;
+
+    const objectSegments = match[2].split('/').map((segment) => decodeURIComponent(segment));
+    return objectSegments.every((segment) => /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(segment));
+  } catch {
+    return false;
+  }
 }
 
 /** Return the uppercase roll folder prefix (first path segment) for a storage path. */

@@ -7,6 +7,7 @@ import {
   deletePhoto,
   extractStoragePath,
   folderRollOfPath,
+  isAllowedBatchPhotoUrl,
   isStoragePathReferencedOutsidePhotos,
   placeholderPhotoUrl,
   tryResolveSignedUrl,
@@ -30,23 +31,26 @@ export const wallPosts = () => cache;
 export const memoirsTo = (roll) => cache.filter((p) => p.toRoll === roll);
 
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-const fromRow = (r, myId, resolvedPhotoUrl = null) => ({
-  id: r.id,
-  body: r.body,
-  tone: r.tone ?? 0,
-  toRoll: r.to_roll || null,
-  authorRoll: r.author_roll,
-  authorName: null,
-  rawPhotoUrl: r.photo_url || null,
-  photoStoragePath: extractStoragePath(r.photo_url),
-  photoUrl: resolvedPhotoUrl ?? r.photo_url ?? null,
-  visibility: r.visibility || 'batch',
-  at: r.created_at,
-  mine: r.user_id === myId,
-});
+const fromRow = (r, myId, resolvedPhotoUrl = null) => {
+  const photoUrl = isAllowedBatchPhotoUrl(r.photo_url, r.author_roll) ? r.photo_url || null : null;
+  return {
+    id: r.id,
+    body: r.body,
+    tone: r.tone ?? 0,
+    toRoll: r.to_roll || null,
+    authorRoll: r.author_roll,
+    authorName: null,
+    rawPhotoUrl: photoUrl,
+    photoStoragePath: extractStoragePath(photoUrl),
+    photoUrl: resolvedPhotoUrl ?? photoUrl,
+    visibility: r.visibility || 'batch',
+    at: r.created_at,
+    mine: r.user_id === myId,
+  };
+};
 
 async function hydratePostRow(client, r, myId) {
-  if (!REMOTE || !r.photo_url) return fromRow(r, myId, r.photo_url || null);
+  if (!REMOTE || !isAllowedBatchPhotoUrl(r.photo_url, r.author_roll) || !r.photo_url) return fromRow(r, myId);
   const storagePath = extractStoragePath(r.photo_url);
   if (!storagePath) return fromRow(r, myId, r.photo_url);
   const signed = await tryResolveSignedUrl(client, storagePath);

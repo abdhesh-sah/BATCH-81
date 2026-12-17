@@ -1,10 +1,11 @@
 // Live editable student datasheet profiles layered onto static students.json.
 import { getState, setState } from '../state.js';
 import { assertUploadSize, compressImage, MAX_UPLOAD_BYTES } from '../utils/imageCompress.js';
-import { applyProfileOverrides, byRoll, fallbackAvatar } from '../utils/students.js';
+import { applyProfileOverrides, byRoll } from '../utils/students.js';
 import { idbDelete, idbGetAll, idbPut } from './idb.js';
 import {
   extractStoragePath,
+  isAllowedBatchPhotoUrl,
   photoSrc,
   removeStorageFileIfUnused,
   tryResolveSignedUrl,
@@ -23,23 +24,23 @@ export const onProfilesChange = (fn) => (subs.add(fn), () => subs.delete(fn));
 
 async function hydrateProfileRow(client, row, isAuthenticated) {
   const roll = String(row.roll || '').toUpperCase();
-  const rawAvatarUrl = row.avatar_url || '';
+  const rawAvatarUrl = isAllowedBatchPhotoUrl(row.avatar_url, roll, !REMOTE) ? row.avatar_url || '' : '';
   const storagePath = extractStoragePath(rawAvatarUrl);
 
   let resolvedAvatarUrl = rawAvatarUrl;
   if (REMOTE && storagePath) {
     if (!isAuthenticated) {
-      // Logged-out visitors cannot sign private avatars (no row in public.photos); show initials.
-      resolvedAvatarUrl = fallbackAvatar(byRoll(roll)?.name || roll);
+      resolvedAvatarUrl = '';
     } else {
       const signed = await tryResolveSignedUrl(client, storagePath);
-      resolvedAvatarUrl = signed || fallbackAvatar(byRoll(roll)?.name || roll);
+      resolvedAvatarUrl = signed || '';
     }
   }
 
   return {
     ...row,
     roll,
+    avatar_url: rawAvatarUrl,
     raw_avatar_url: rawAvatarUrl,
     resolved_avatar_url: resolvedAvatarUrl,
   };

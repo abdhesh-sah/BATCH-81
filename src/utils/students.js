@@ -1,5 +1,6 @@
 import data from '../data/students.json';
 import { CONFIG } from '../config.js';
+import { isAllowedBatchPhotoUrl } from '../lib/storageHelpers.js';
 import { esc } from './dom.js';
 
 export const students = data.filter((s) => String(s.name || '').trim());
@@ -105,6 +106,7 @@ export function applyProfileOverrides(overrides = []) {
     s.linkedin = patch?.linkedin ?? base.linkedin;
     s.rawAvatarUrl = patch?.raw_avatar_url ?? patch?.avatar_url ?? patch?.avatarUrl ?? '';
     s.hasLiveProfile = Boolean(patch);
-    s.avatar = patch?.resolved_avatar_url || patch?.avatar_url || patch?.avatarUrl || base.avatar;
+    const resolvedAvatarUrl = patch?.resolved_avatar_url;
+    s.avatar = resolvedAvatarUrl && isAllowedBatchPhotoUrl(resolvedAvatarUrl, key, true) ? resolvedAvatarUrl : base.avatar;
   }
 }
