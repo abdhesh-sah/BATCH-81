@@ -139,9 +139,6 @@ export async function addPost({ body, tone = 0, toRoll = null, authorName = '', 
     .insert({ body, tone, to_roll: toRoll, photo_url: photoUrl || null, visibility: vis })
     .select(COLS_EXT)
     .single();
-  if (res.error && isMissingCol(res.error)) {
-    res = await client.from('wall_posts').insert({ body, tone, to_roll: toRoll }).select(COLS_BASE).single();
-  }
   if (res.error) throw new Error(friendlyDb(res.error));
   const p = await hydratePostRow(client, res.data, user.id);
   cache = [p, ...cache]; emit(); return p;

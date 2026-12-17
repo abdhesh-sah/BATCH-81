@@ -97,12 +97,12 @@ export function applyProfileOverrides(overrides = []) {
     const patch = byRollPatch.get(key);
     if (!base) continue;
     s.bench = patch?.bench ?? base.bench;
-    s.specialization = patch?.specialization || base.specialization;
-    s.project = patch?.project || base.project;
+    s.specialization = patch?.specialization ?? base.specialization;
+    s.project = patch?.project ?? base.project;
     s.labPartner = patch?.lab_partner ?? patch?.labPartner ?? base.labPartner;
     s.favoriteTool = patch?.favorite_tool ?? patch?.favoriteTool ?? base.favoriteTool;
-    s.quote = patch?.quote || base.quote;
-    s.linkedin = patch?.linkedin || base.linkedin;
+    s.quote = patch?.quote ?? base.quote;
+    s.linkedin = patch?.linkedin ?? base.linkedin;
     s.rawAvatarUrl = patch?.raw_avatar_url ?? patch?.avatar_url ?? patch?.avatarUrl ?? '';
     s.hasLiveProfile = Boolean(patch);
     s.avatar = patch?.resolved_avatar_url || patch?.avatar_url || patch?.avatarUrl || base.avatar;
