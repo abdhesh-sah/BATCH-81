@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 import { getState, setState, subscribe } from '../state.js';
 import { esc } from '../utils/dom.js';
 import { closeLightbox, openLightbox } from '../utils/lightbox.js';
-import { avatarImg, benchLabel, DEPT_ORDER, deptName, students } from '../utils/students.js';
+import { avatarImg, benchLabel, DEPT_ORDER, deptName, fallbackAvatar, students } from '../utils/students.js';
 import { notesFor, totalNotes } from './notes.js';
 
 const PAGE_SIZE = 48;
@@ -49,7 +49,7 @@ function sortStudents(items, mode) {
 function openPortraitLightbox(items, idx) {
   openLightbox({
     items: items.map((s) => ({
-      src: s.avatar,
+      src: s.avatar || fallbackAvatar(s.name),
       alt: `Portrait of ${s.name}`,
       title: s.name,
       subtitle: `${s.roll} · ${deptName(s.dept)} · ACEM Batch ${CONFIG.batch}`,
@@ -98,11 +98,11 @@ function cardOrnamentHtml(variant) {
 function scrapAttachmentHtml(s, variant, meta) {
   const pics = s.gallery || [];
   if (variant === 0) {
-    const thumb = pics[0] || s.avatar;
+    const thumb = pics[0];
     const cap = s.labPartner ? 'Best lab partner!' : VARIANT_CAPTIONS[0];
     return `
       <button type="button" class="yb-mini-polaroid" data-yb-modal="${s.id}" data-gallery="1" title="Open ${esc(s.name)}'s gallery">
-        <span class="yb-mini-img"><img src="${esc(thumb)}" alt="" loading="lazy" /></span>
+        <span class="yb-mini-img">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy" />` : '<span class="yb-photo-empty">No photo yet</span>'}</span>
         <span class="yb-mini-cap">${esc(cap)}</span>
       </button>`;
   }
@@ -114,13 +114,10 @@ function scrapAttachmentHtml(s, variant, meta) {
         <span class="yb-mini-cap">${esc(badge)}</span>
       </div>`;
   }
-  const thumb1 = pics[0] || s.avatar;
-  const thumb2 = pics[1] || pics[0] || s.avatar;
   return `
     <button type="button" class="yb-mini-strip" data-yb-modal="${s.id}" data-gallery="1" title="Open ${esc(s.name)}'s gallery">
       <span class="yb-strip-frames">
-        <img src="${esc(thumb1)}" alt="" loading="lazy" />
-        <img src="${esc(thumb2)}" alt="" loading="lazy" />
+        ${pics.length ? pics.slice(0, 2).map((src) => `<img src="${esc(src)}" alt="" loading="lazy" />`).join('') : '<span class="yb-photo-empty">No photo yet</span>'}
       </span>
       <span class="yb-mini-cap">${esc(VARIANT_CAPTIONS[2])}</span>
     </button>`;

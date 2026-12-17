@@ -5,7 +5,7 @@ import { REMOTE } from '../lib/supabase.js';
 import { getState, setState } from '../state.js';
 import { esc, $ } from '../utils/dom.js';
 import { closeLightbox, isLightboxOpen, openLightbox } from '../utils/lightbox.js';
-import { avatarImg, benchLabel, byId, datasheetId, deptName, matches, signalKhz, students } from '../utils/students.js';
+import { avatarImg, benchLabel, byId, datasheetId, deptName, fallbackAvatar, matches, signalKhz, students } from '../utils/students.js';
 import { notesFor } from './notes.js';
 
 const wave = (() => { let d = 'M0 20'; for (let x = 0; x <= 200; x += 4) d += ` L${x} ${20 - Math.sin(x / 7) * 12 * Math.sin(x / 40 + 0.4)}`; return d; })();
@@ -97,7 +97,7 @@ export function renderModal() {
   root.querySelector('[data-act="avatar"]')?.addEventListener('click', () => {
     openLightbox({
       items: [{
-        src: s.avatar,
+        src: s.avatar || fallbackAvatar(s.name),
         alt: `Profile photo of ${s.name}`,
         title: s.name,
         subtitle: `${s.roll} · Profile Photo`,
@@ -140,14 +140,13 @@ export function renderModal() {
 function galleryBody(s, stuPhotos, canAdd) {
   const imgs = stuPhotos.length
     ? stuPhotos.map((p, i) => `<button class="ds-gallery-item" data-gallery-idx="${i}" aria-label="Preview photo ${i + 1} of ${esc(s.name)}"><img src="${esc(p.src)}" alt="${esc(p.title || s.name)}" loading="lazy"/></button>`).join('')
-    : Array.from({ length: 6 }, () => '<div class="ph">No photo yet</div>').join('');
+    : '<div class="empty"><b>No photos yet</b></div>';
   return `<div class="ds-gallery">
     <div class="ds-gallery-head">
       <h3>${esc(s.name)} — Gallery (${stuPhotos.length})</h3>
       <button type="button" class="btn primary" data-act="add-stu-photo">${canAdd ? '+ Add Photo' : 'Sign in to Add Photo'}</button>
     </div>
     <div class="grid">${imgs}</div>
-    ${stuPhotos.length ? '' : '<p>Upload a photo above or add image paths in <code>src/data/students.json</code>.</p>'}
   </div>`;
 }
 

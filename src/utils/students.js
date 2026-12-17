@@ -39,7 +39,7 @@ export function fallbackAvatar(name) {
 /** <img> markup with built-in fallback (no inline JS globals needed). */
 export function avatarImg(s, cls = '') {
   const name = esc(s.name);
-  return `<img class="${esc(cls)}" src="${esc(s.avatar)}" alt="${name}" data-fallback="${name}" loading="lazy" />`;
+  return `<img class="${esc(cls)}" src="${esc(s.avatar || fallbackAvatar(s.name))}" alt="${name}" data-fallback="${name}" loading="lazy" />`;
 }
 
 /** Call once: replaces broken images with initials. */
