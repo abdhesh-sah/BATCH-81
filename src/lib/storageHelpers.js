@@ -1,8 +1,30 @@
 // Pass in your existing Supabase client. The bucket is private, so public URLs no longer work.
 const BUCKET = 'batch-photos';
-const PROJECT_HOST = 'nkwtzqzgsnmufcxdysjr.supabase.co';
 const SIGNED_URL_TTL_SECONDS = 3600;
 const CACHE_TTL_MS = 50 * 60 * 1000; // refresh 10 min before 1-hour expiry
+
+export function configuredProjectHost(supabaseUrl = import.meta.env?.VITE_SUPABASE_URL) {
+  const raw = String(supabaseUrl || '').trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (
+      parsed.protocol !== 'https:' ||
+      !parsed.hostname ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port ||
+      parsed.search ||
+      parsed.hash ||
+      (parsed.pathname !== '/' && parsed.pathname !== '')
+    ) {
+      return null;
+    }
+    return parsed.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
 
 const signedUrlCache = new Map(); // storagePath -> { url, expiresAt }
 const pendingSigns = new Map();   // storagePath -> Promise<string>
@@ -41,12 +63,22 @@ export function isAllowedBatchPhotoUrl(raw, expectedRoll, allowLocalData = false
   if (!value) return true;
   if (allowLocalData && /^data:image\/(?:jpeg|png|webp|gif);base64,/i.test(value)) return true;
 
+  const projectHost = configuredProjectHost();
+  if (!projectHost) return false;
+
   const roll = String(expectedRoll || '').trim().toUpperCase();
   if (!/^ACE081(?:BCT|BEI|BCE|BEL)\d{3}$/.test(roll)) return false;
 
   try {
     const url = new URL(value);
-    if (url.protocol !== 'https:' || url.hostname !== PROJECT_HOST || url.username || url.password || url.port || url.hash) {
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname.toLowerCase() !== projectHost ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.hash
+    ) {
       return false;
     }
 

@@ -62,7 +62,15 @@ alter table public.student_profiles validate constraint profile_avatar_batch_url
 2. For a new project, run `supabase/schema.sql` in the Supabase SQL Editor. For an existing database, apply unapplied files in `supabase/migrations/` in order. The migrations are designed to be re-run; migration `003_privacy_and_limits.sql` leaves existing visibility values intact.
 3. Keep email confirmation enabled. Configure the private `batch-photos` storage bucket and policies through the schema.
 4. The database enforces daily quotas of 50 notes and 200 reactions per user over the previous 24 hours. Usage is append-only, so deleting content does not reset a quota.
-5. To verify private-note RLS, run `supabase/tests/rls_access.sql` after setup. It requires two valid ACEM accounts and rolls back its fixture and changes.
+5. To verify private-note and `journey_photos` RLS, run `supabase/tests/rls_access.sql` after setup. It requires two valid ACEM accounts and rolls back its fixture and changes.
+6. **Using a test Supabase project:** The client reads the allowed storage host from `VITE_SUPABASE_URL` in `.env.local`, while the database keeps the host in a single SQL function, `public.supabase_project_host()`. To point a test project at its own storage host, set `VITE_SUPABASE_URL` in `.env.local` and update that function in the test project's SQL Editor (or before running `supabase/schema.sql`):
+
+```sql
+create or replace function public.supabase_project_host()
+returns text language sql immutable as $$
+  select 'YOUR-TEST-PROJECT.supabase.co';
+$$;
+```
 
 ### Cloudflare Turnstile
 
