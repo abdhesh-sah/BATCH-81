@@ -1,5 +1,5 @@
 import { esc, $ } from '../utils/dom.js';
-import { benchLabel, avatarImg, byId, safeUrl } from '../utils/students.js';
+import { avatarImg, byId, deptName, safeUrl } from '../utils/students.js';
 import { setState } from '../state.js';
 
 let hideTimer;
@@ -15,7 +15,7 @@ export function showTooltip(id, anchor) {
     <button class="tip-photo" data-act="memory" data-id="${s.id}" aria-label="Open profile of ${esc(s.name)}">${avatarImg(s)}</button>
     <p class="tip-label">Quote:</p>
     <p class="tip-quote">"${esc(s.quote)}"</p>
-    <div class="tip-tags"><span>Project: ${esc(s.project)}</span><span class="copper">Bench: ${esc(benchLabel(s.bench).replace('Bench', 'Station'))}</span></div>
+    <div class="tip-tags"><span>Project: ${esc(s.project || '—')}</span><span class="copper">${esc(s.dept)} · ${esc(deptName(s.dept))}</span></div>
     <div class="tip-links">
       <button data-act="memory" data-id="${s.id}">[View Full Memory]</button>
       ${linkedinUrl ? `<a href="${esc(linkedinUrl)}" target="_blank" rel="noopener noreferrer">[Linkedin]</a>` : ''}

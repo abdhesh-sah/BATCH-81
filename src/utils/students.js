@@ -9,7 +9,6 @@ const DEFAULT_FLOWER_IMAGES = Object.freeze(
   Array.from({ length: 100 }, (_, i) => `defaults/flower-${String(i + 1).padStart(3, '0')}.jpg`)
 );
 export const DEFAULT_PROFILE_PLACEHOLDERS = Object.freeze(DEFAULT_FLOWER_IMAGES.slice(0, 3));
-export const benchLabel = (n) => CONFIG.benches.find((b) => b.id === n)?.label ?? `Bench #${String(n).padStart(2, '0')}`;
 export const deptName = (dept) => CONFIG.departments?.[dept]?.name ?? dept;
 export const byId = (id) => students.find((s) => s.id === id);
 
@@ -89,7 +88,7 @@ export function installAvatarFallback() {
 
 export function matches(s, q) {
   if (!q) return true;
-  const hay = [s.name, s.roll, s.dept, deptName(s.dept), s.project, s.specialization, benchLabel(s.bench), s.favoriteTool].join(' ').toLowerCase();
+  const hay = [s.name, s.roll, s.dept, deptName(s.dept), s.project, s.specialization, s.favoriteTool].join(' ').toLowerCase();
   return hay.includes(q.toLowerCase());
 }
 

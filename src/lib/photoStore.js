@@ -19,7 +19,7 @@ import { friendlyStorageError, getClient, REMOTE } from './supabase.js';
 
 export const ALBUMS = [
   { id: 'orientation-2081', title: 'Orientation & First Hello', year: '2081', tag: 'Campus', badgeMode: 'dept', subtitle: 'Day one walks across ACEM corridors' },
-  { id: 'courtyard-hangout', title: 'Campus Courtyard Hangout', year: '2081', tag: 'Campus', badgeMode: 'dept', subtitle: 'Between-lecture chats on the benches' },
+  { id: 'courtyard-hangout', title: 'Campus Courtyard Hangout', year: '2081', tag: 'Campus', badgeMode: 'dept', subtitle: 'Between-lecture chats in the courtyard' },
   { id: 'canteen-debates', title: 'Canteen Samosa Debates', year: '2081', tag: 'Canteen', badgeMode: 'dept', subtitle: 'Tea cups, samosas, and loud ideas' },
   { id: 'basic-electronics-lab', title: 'Basic Electronics Lab', year: '2081', tag: 'Lab', badgeMode: 'tag', subtitle: 'First breadboards and multimeter readings' },
   { id: 'drawing-studio', title: 'Engineering Drawing Studio', year: '2081', tag: 'Lab', badgeMode: 'dept', subtitle: 'T-squares, drafters, and rolled sheets' },
@@ -27,7 +27,7 @@ export const ALBUMS = [
   { id: 'microcontroller-viva', title: 'Microcontroller Lab Viva', year: '2082', tag: 'Lab', badgeMode: 'dept', subtitle: 'Oscilloscopes and AVR pinout checks' },
   { id: 'pokhara-survey', title: 'Pokhara Survey Camp Day 3', year: '2082', tag: 'Trip', badgeMode: 'tag', subtitle: 'Total stations, hills, and morning mist' },
   { id: 'late-night-submit', title: 'Late night Project Submission', year: '2082', tag: 'Project', badgeMode: 'tag', subtitle: 'Midnight commits and debugging sprints' },
-  { id: 'robotics-bench', title: 'Embedded & Robotics Bench', year: '2082', tag: 'Lab', badgeMode: 'tag', subtitle: 'Sensors, motors, and jumper wire tangles' },
+  { id: 'robotics-bench', title: 'Embedded & Robotics Lab', year: '2082', tag: 'Lab', badgeMode: 'tag', subtitle: 'Sensors, motors, and jumper wire tangles' },
   { id: 'sports-meet', title: 'Inter-Dept Sports Week', year: '2082', tag: 'Festival', badgeMode: 'tag', subtitle: 'Futsal finals and sideline cheers' },
   { id: 'cultural-fest', title: 'Batch 2081 Cultural Fest', year: '2082', tag: 'Festival', badgeMode: 'tag', subtitle: 'ACEM main gate, banners, and crew' },
   { id: 'signal-lab', title: 'Oscilloscope & Signal Lab', year: '2083', tag: 'Lab', badgeMode: 'dept', subtitle: 'Waveforms, filters, and lab partners' },
@@ -40,7 +40,7 @@ export const ALBUMS = [
   { id: 'minor-demos', title: 'Minor Project Demos', year: '2084', tag: 'Project', badgeMode: 'tag', subtitle: 'Working hardware on the demo table' },
   { id: 'capstone-expo', title: 'Final Year Project Expo', year: '2084', tag: 'Project', badgeMode: 'dept', subtitle: 'Posters, prototypes, and proud smiles' },
   { id: 'final-viva', title: 'Final Viva Defense', year: '2084', tag: 'Exam', badgeMode: 'dept', subtitle: 'Formal shirts and external examiners' },
-  { id: 'batch-portraits', title: 'Batch 2081 Portraits', year: '2085', tag: 'Campus', badgeMode: 'dept', subtitle: 'Familiar faces from every bench' },
+  { id: 'batch-portraits', title: 'Batch 2081 Portraits', year: '2085', tag: 'Campus', badgeMode: 'dept', subtitle: 'Familiar faces from every department' },
   { id: 'farewell-hug', title: 'Farewell Day Group Hug', year: '2085', tag: 'Farewell', badgeMode: 'dept', subtitle: 'Signed tees and promises to stay in touch' },
 ];
 

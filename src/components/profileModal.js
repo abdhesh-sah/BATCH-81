@@ -8,7 +8,6 @@ import { closeLightbox, isLightboxOpen, openLightbox } from '../utils/lightbox.j
 import {
   avatarImg,
   avatarSrc,
-  benchLabel,
   byId,
   datasheetId,
   defaultAvatarForRoll,
@@ -270,14 +269,14 @@ export function renderModal() {
             ${linkedinHref ? `<a class="ds-link-pill" href="${esc(linkedinHref)}" target="_blank" rel="noopener noreferrer">${LINKEDIN_SVG}<span>LinkedIn</span></a>` : ''}
             ${firstGithub ? `<a class="ds-link-pill" href="${esc(firstGithub)}" target="_blank" rel="noopener noreferrer">${GITHUB_SVG}<span>GitHub</span></a>` : ''}
             <button type="button" class="ds-link-pill" data-act="note">${MAIL_SVG}<span>Leave Note</span></button>
-            <span class="ds-link-pill is-static">${ROOM_SVG}<span>${esc(roomShort)} &middot; ${esc(benchLabel(s.bench))}</span></span>
+            <span class="ds-link-pill is-static">${ROOM_SVG}<span>${esc(roomShort)}</span></span>
           </div>
 
           <blockquote class="ds-quote">
             <span class="ds-quote-tape" aria-hidden="true"></span>
             <small><span class="ds-quote-mark" aria-hidden="true">❝</span> FAVORITE MEMORY &amp; YEARBOOK QUOTE:</small>
             <p class="ds-quote-text">${s.quote ? `“${esc(s.quote)}”` : `“ACEM Batch ${CONFIG.batch} · ${esc(deptLabel)}”`}</p>
-            <span class="ds-quote-attr">— ${esc(benchLabel(s.bench))}, Batch ${CONFIG.batch}</span>
+            <span class="ds-quote-attr">— ${esc(deptLabel)}, Batch ${CONFIG.batch}</span>
           </blockquote>
         </div>
       </div>

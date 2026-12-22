@@ -12,10 +12,4 @@ export const CONFIG = {
     BCE: { label: 'BCE', name: 'Civil Engineering' },
     BEL: { label: 'BEL', name: 'Electrical Engineering' },
   },
-  benches: [
-    { id: 1, label: 'Bench #01', focus: 'Embedded & Robotics' },
-    { id: 2, label: 'Bench #02', focus: 'RF & Communication' },
-    { id: 3, label: 'Bench #03', focus: 'DSP & AI' },
-    { id: 4, label: 'Bench #04', focus: 'IoT & VLSI' },
-  ],
 };

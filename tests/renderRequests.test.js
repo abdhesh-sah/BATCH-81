@@ -43,7 +43,6 @@ vi.mock('../src/state.js', () => ({
 }));
 vi.mock('../src/utils/students.js', () => ({
   avatarImg: () => '<img />',
-  benchLabel: () => '',
   byRoll: () => null,
   DEPT_ORDER: [],
   students: [{ id: 1, name: 'Student One', roll: 'ACE081BEI001', dept: 'BEI', gallery: [] }],

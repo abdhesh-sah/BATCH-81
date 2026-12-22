@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 import { getState, setState, subscribe } from '../state.js';
 import { esc } from '../utils/dom.js';
 import { closeLightbox, openLightbox } from '../utils/lightbox.js';
-import { avatarImg, avatarSrc, benchLabel, defaultAvatarForRoll, DEPT_ORDER, deptName, students } from '../utils/students.js';
+import { avatarImg, avatarSrc, defaultAvatarForRoll, DEPT_ORDER, deptName, students } from '../utils/students.js';
 import { notesFor, totalNotes } from './notes.js';
 
 const PAGE_SIZE = 48;
@@ -178,7 +178,7 @@ function renderResults(page, list) {
                 ? `Project: ${s.project}`
                 : s.specialization
                   ? s.specialization
-                  : `“${benchLabel(s.bench)} memories · ACEM Batch ${CONFIG.batch}”`;
+                  : `“${deptName(s.dept)} · ACEM Batch ${CONFIG.batch}”`;
 
             return `
               <article class="yb-card yb-v-${variant}" data-yb-card="${s.id}">

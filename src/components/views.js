@@ -2,28 +2,15 @@ import { CONFIG } from '../config.js';
 import { setState } from '../state.js';
 import { esc } from '../utils/dom.js';
 import { closeLightbox, openLightbox } from '../utils/lightbox.js';
-import { avatarImg, benchLabel, DEPT_ORDER, deptName, students } from '../utils/students.js';
+import { avatarImg, DEPT_ORDER, deptName, students } from '../utils/students.js';
 import { notesFor } from './notes.js';
 export { renderMedia } from './mediaVault.js';
 export { renderWall } from './wall.js';
 export { renderYearbook } from './yearbook.js';
 
 const PAGE_SIZE = 120;
-const ui = { classroom: null, filterDept: 'all', layout: 'collage', roomView: 'seating', bench: 'all', limit: PAGE_SIZE };
-const empty = '<div class="empty"><b>No matching classmate</b><p>Try a name, roll number, department or bench.</p></div>';
-
-const BENCH_ROWS = {
-  1: 'Bench #01 (Window Row)',
-  2: 'Bench #02 (Middle Row)',
-  3: 'Bench #03 (Center Row)',
-  4: 'Bench #04 (Backbench Row)',
-};
-
-const BENCH_SCRAPS = [
-  { caption: 'Late night viva survive!', sticky: 'Who has the lab manual?' },
-  { caption: 'Tea at canteen', sticky: 'Code first, football next!' },
-  { caption: 'After lab sprint', sticky: 'Submit before midnight!' },
-];
+const ui = { classroom: null, filterDept: 'all', layout: 'collage', roomView: 'seating', limit: PAGE_SIZE };
+const empty = '<div class="empty"><b>No matching classmate</b><p>Try a name, roll number, or department.</p></div>';
 
 const CHALK_BUILDING_ICON = `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6L8 15h32L24 6z"/><path d="M12 15v24M36 15v24M8 39h32"/><path d="M18 39v-8h12v8"/><path d="M16 20h4v4h-4zM28 20h4v4h-4zM16 27h4v4h-4zM28 27h4v4h-4z"/><path d="M6 22h6M36 22h6M6 39V22M42 39V22"/></svg>`;
 
@@ -39,7 +26,7 @@ const CLASSROOMS = {
     tagline: 'Algorithms, systems, and late-night code reviews. Where 2081 began.',
     caption: 'Room 204: Late night coding sessions ☕',
     boardDoodle: 'Algorithms\ncode\ndebug() && coffee();',
-    stickies: ['Viva prep!', 'Backbenchers only!', 'Late-night debugging 2 AM'],
+    stickies: ['Viva prep!', 'Front-row coders!', 'Late-night debugging 2 AM'],
     ornament: 'clip',
     icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
   },
@@ -100,7 +87,7 @@ function studentHighlight(s) {
     const icon = s.project ? '🛠' : s.quote ? '📝' : '✨';
     return { icon, text: parts.join(' · ') };
   }
-  return { icon: '✨', text: `${benchLabel(s.bench)} · Batch ${CONFIG.batch}` };
+  return { icon: '✨', text: `${deptName(s.dept)} · Batch ${CONFIG.batch}` };
 }
 
 function studentCardHtml(s) {
@@ -135,7 +122,6 @@ function studentCardHtml(s) {
 
 function classroomCardHtml(dept, allInDept, matchedCount, hasQuery, isCollage) {
   const meta = CLASSROOMS[dept] || { room: `ROOM · ${dept}`, accent: 'bct', tagline: deptName(dept), caption: deptName(dept), ornament: 'tape', icon: '' };
-  const benches = new Set(allInDept.map((s) => s.bench)).size;
   const preview = allInDept.slice(0, 4);
   const extra = Math.max(0, allInDept.length - preview.length);
   const firstNames = allInDept.slice(0, 3).map((s) => s.name.split(' ')[0]).join(', ');
@@ -143,7 +129,7 @@ function classroomCardHtml(dept, allInDept, matchedCount, hasQuery, isCollage) {
   const pics = deptPhotos(allInDept);
   const countLabel = hasQuery
     ? `${matchedCount} / ${allInDept.length} Students`
-    : `${allInDept.length} Students · ${benches} ${benches === 1 ? 'Bench' : 'Benches'}`;
+    : `${allInDept.length} Students`;
 
   const collageHtml = isCollage ? `
     <div class="cr-collage" aria-hidden="true">
@@ -218,12 +204,12 @@ export function renderRoster(root, list = students, query = '') {
 
           <header class="cr-hero">
             <h2 class="cr-hero-title">Classrooms</h2>
-            <p class="cr-hero-sub">Revisiting the halls where memories were made. Step inside department classrooms, view the benches where we sat, and re-explore datasheets.</p>
+            <p class="cr-hero-sub">Revisiting the halls where memories were made. Step inside department classrooms and re-explore datasheets.</p>
           </header>
         </section>
 
         <div class="cr-controls-bar">
-          <p class="cr-summary">${DEPT_ORDER.length} Classrooms · ${students.length} Students · ${CONFIG.benches.length} Benches · Countless Memories</p>
+          <p class="cr-summary">${DEPT_ORDER.length} Classrooms · ${students.length} Students · Countless Memories</p>
           <div class="cr-dept-pills" role="group" aria-label="Filter classrooms by department">
             <button type="button" class="cr-pill ${ui.filterDept === 'all' ? 'active' : ''}" data-cr-dept="all">All Departments</button>
             ${DEPT_ORDER.map((d) => `<button type="button" class="cr-pill ${ui.filterDept === d ? 'active' : ''}" data-cr-dept="${esc(d)}">${esc(d)}</button>`).join('')}
@@ -254,7 +240,6 @@ export function renderRoster(root, list = students, query = '') {
       const roomBtn = el.closest('[data-enter-room]');
       if (!roomBtn) return false;
       ui.classroom = roomBtn.dataset.enterRoom;
-      ui.bench = 'all';
       ui.limit = PAGE_SIZE;
       renderRoster(root, list, query);
       return true;
@@ -301,23 +286,12 @@ export function renderRoster(root, list = students, query = '') {
     icon: '',
   };
   const roomStudents = list.filter((s) => s.dept === dept);
-  const benches = [...new Set(roomStudents.map((s) => s.bench))].sort((a, b) => a - b);
-  if (ui.bench !== 'all' && !benches.includes(Number(ui.bench))) ui.bench = 'all';
-
-  const filtered = ui.bench === 'all' ? roomStudents : roomStudents.filter((s) => s.bench === Number(ui.bench));
+  const filtered = roomStudents;
   const visible = filtered.slice(0, ui.limit);
   const remaining = filtered.length - visible.length;
   const roomPics = deptPhotos(roomStudents.length ? roomStudents : students.filter((s) => s.dept === dept));
   const projectCount = roomStudents.filter((s) => s.project).length;
   const totalPhotosCount = roomStudents.reduce((sum, s) => sum + (s.gallery || []).length, 0);
-
-  // Group visible students by bench for Seating Map View
-  const benchGroups = new Map();
-  for (const s of visible) {
-    if (!benchGroups.has(s.bench)) benchGroups.set(s.bench, []);
-    benchGroups.get(s.bench).push(s);
-  }
-  const orderedBenchNums = [...benchGroups.keys()].sort((a, b) => a - b);
 
   // Build Gallery Collage View items for this classroom
   const roomCollagePhotos = [];
@@ -329,50 +303,9 @@ export function renderRoster(root, list = students, query = '') {
   const visibleCollage = roomCollagePhotos.slice(0, ui.limit);
   const remainingCollage = roomCollagePhotos.length - visibleCollage.length;
 
-  const allSingleSeat = orderedBenchNums.length > 1 && orderedBenchNums.every((b) => benchGroups.get(b).length === 1);
-
   const seatingHtml = filtered.length
-    ? `<div class="cr-benches-stack ${allSingleSeat ? 'is-compact-grid' : ''}">
-        ${orderedBenchNums.map((bNum, idx) => {
-          const benchStudents = benchGroups.get(bNum);
-          const benchTitle = BENCH_ROWS[bNum] || benchLabel(bNum);
-          const hasLights = idx % 2 === 1;
-          const isSingle = benchStudents.length === 1;
-          const scrap = BENCH_SCRAPS[idx % BENCH_SCRAPS.length];
-          const benchPhotoIdx = roomCollagePhotos.findIndex((p) => p.student.bench === bNum);
-          const scrapPhoto = benchPhotoIdx >= 0 ? roomCollagePhotos[benchPhotoIdx].src : (roomPics.length ? roomPics[idx % roomPics.length] : null);
-          const scrapHtml = !allSingleSeat && idx < orderedBenchNums.length - 1
-            ? `<div class="cr-bench-scraps" aria-hidden="${benchPhotoIdx < 0 ? 'true' : 'false'}">
-                ${benchPhotoIdx >= 0
-                  ? `<button type="button" class="cr-scrap-polaroid" data-room-lb="${benchPhotoIdx}" title="Preview bench memory">`
-                  : '<div class="cr-scrap-polaroid">'}
-                  <span class="cr-tape"></span>
-                  <div class="cr-scrap-img">${scrapPhoto ? `<img src="${esc(scrapPhoto)}" alt="" loading="lazy" />` : '<span class="cr-photo-empty">No photo yet</span>'}</div>
-                  <span class="cr-scrap-cap">${esc(scrap.caption)}</span>
-                ${benchPhotoIdx >= 0 ? '</button>' : '</div>'}
-                <span class="cr-scrap-sticky">
-                  <span class="cr-tape"></span>
-                  ${esc(scrap.sticky)}
-                </span>
-              </div>`
-            : '';
-
-          return `
-            <section class="cr-bench-desk ${isSingle ? 'is-single' : ''}">
-              <header class="cr-wood-ledge ${hasLights ? 'has-lights' : ''}">
-                ${hasLights ? FAIRY_LIGHTS_SVG : ''}
-                <span class="cr-wood-title">${esc(benchTitle)}</span>
-                <span class="cr-wood-meta">${benchStudents.length} ${benchStudents.length === 1 ? 'seat' : 'seats'}</span>
-                <span class="cr-wood-clip" aria-hidden="true"></span>
-              </header>
-              <div class="cr-bench-body">
-                <div class="cr-seat-grid">
-                  ${benchStudents.map(studentCardHtml).join('')}
-                </div>
-              </div>
-            </section>
-            ${scrapHtml}`;
-        }).join('')}
+    ? `<div class="cr-seat-grid">
+        ${visible.map(studentCardHtml).join('')}
       </div>
       ${remaining > 0 ? `<div class="vault-more"><button type="button" class="btn primary" data-roster-more>Show More (${Math.min(PAGE_SIZE, remaining)} of ${remaining} left)</button><button type="button" class="btn" data-roster-all>Show All (${filtered.length})</button></div>` : ''}`
     : empty;
@@ -387,7 +320,7 @@ export function renderRoster(root, list = students, query = '') {
             </button>
             <button type="button" class="cr-room-photo-cap" data-open-student="${item.student.id}">
               <span>${esc(item.student.name)}</span>
-              <small>${esc(item.student.roll)} · ${esc(benchLabel(item.student.bench))}</small>
+              <small>${esc(item.student.roll)} · ${esc(deptName(item.student.dept))}</small>
             </button>
           </article>`).join('')}
       </div>
@@ -419,7 +352,7 @@ export function renderRoster(root, list = students, query = '') {
         </div>
         <div class="cr-chalk-right">
           <b>${filtered.length} ${filtered.length === 1 ? 'Student' : 'Students'}</b>
-          <small>${benches.length} ${benches.length === 1 ? 'Bench' : 'Benches'} · ${projectCount ? `${projectCount} Project Repos` : `${totalPhotosCount} Photos`} · Batch ${CONFIG.batch}</small>
+          <small>${projectCount ? `${projectCount} Project Repos` : `${totalPhotosCount} Photos`} · Batch ${CONFIG.batch}</small>
         </div>
       </section>
 
@@ -472,12 +405,9 @@ export function renderRoster(root, list = students, query = '') {
       </section>
 
       <div class="cr-room-toolbar">
-        <div class="cr-dept-pills" role="group" aria-label="Filter by bench">
-          ${benches.length > 1 ? `<button type="button" class="cr-pill ${ui.bench === 'all' ? 'active' : ''}" data-room-bench="all">All Benches (${roomStudents.length})</button>` : ''}
-          ${benches.map((b) => `<button type="button" class="cr-pill ${Number(ui.bench) === b ? 'active' : ''}" data-room-bench="${b}">${esc(BENCH_ROWS[b] || benchLabel(b))} (${roomStudents.filter((s) => s.bench === b).length})</button>`).join('')}
-        </div>
+        <span class="yb-count">${filtered.length} ${filtered.length === 1 ? 'Classmate' : 'Classmates'} in ${esc(dept)}</span>
         <div class="cr-view-toggle" role="group" aria-label="Classroom interior view">
-          <button type="button" class="cr-toggle-btn ${ui.roomView === 'seating' ? 'active' : ''}" data-room-view="seating">⊞ Seating Map View</button>
+          <button type="button" class="cr-toggle-btn ${ui.roomView === 'seating' ? 'active' : ''}" data-room-view="seating">⊞ Classmates View</button>
           <button type="button" class="cr-toggle-btn ${ui.roomView === 'gallery' ? 'active' : ''}" data-room-view="gallery">🖼 Gallery Collage View</button>
         </div>
       </div>
@@ -488,7 +418,6 @@ export function renderRoster(root, list = students, query = '') {
   root.querySelector('.cr-page').addEventListener('click', (e) => {
     if (e.target.closest('[data-exit-room]')) {
       ui.classroom = null;
-      ui.bench = 'all';
       ui.limit = PAGE_SIZE;
       renderRoster(root, list, query);
       return;
@@ -496,7 +425,6 @@ export function renderRoster(root, list = students, query = '') {
     const switchBtn = e.target.closest('[data-switch-room]');
     if (switchBtn) {
       ui.classroom = switchBtn.dataset.switchRoom;
-      ui.bench = 'all';
       ui.limit = PAGE_SIZE;
       renderRoster(root, list, query);
       return;
@@ -504,13 +432,6 @@ export function renderRoster(root, list = students, query = '') {
     const viewBtn = e.target.closest('[data-room-view]');
     if (viewBtn) {
       ui.roomView = viewBtn.dataset.roomView;
-      ui.limit = PAGE_SIZE;
-      renderRoster(root, list, query);
-      return;
-    }
-    const benchBtn = e.target.closest('[data-room-bench]');
-    if (benchBtn) {
-      ui.bench = benchBtn.dataset.roomBench;
       ui.limit = PAGE_SIZE;
       renderRoster(root, list, query);
       return;
@@ -529,7 +450,7 @@ export function renderRoster(root, list = students, query = '') {
           src: item.src,
           alt: `Memory photo from ${item.student.name}`,
           title: item.student.name,
-          subtitle: `${item.student.roll} · ${benchLabel(item.student.bench)}`,
+          subtitle: `${item.student.roll} · ${deptName(item.student.dept)}`,
           avatarHtml: avatarImg(item.student, 'vault-mini-avatar'),
           studentId: item.student.id,
           footerHtml: `

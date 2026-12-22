@@ -22,7 +22,6 @@ const DEPT_SHORT = {
   BEL: 'ELECTRICAL',
 };
 
-const BENCH_SVG = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8h14M5 8v6M15 8v6M4 11h12M6 5h8v3H6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const CHIP_SVG = `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
 const USERS_SVG = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.5" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 15.5c0-2.2 2-3.8 4.5-3.8s4.5 1.6 4.5 3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="13.5" cy="8" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M13.5 11.8c1.8 0 3.3 1.1 3.5 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
 const LINK_SVG = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.2 11.8l3.6-3.6M6.5 9.5L5 11a2.6 2.6 0 0 0 3.7 3.7l1.5-1.5M13.5 10.5L15 9a2.6 2.6 0 0 0-3.7-3.7L9.8 6.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
@@ -93,7 +92,6 @@ export function renderProfileEditModal() {
   let busy = false;
 
   let formState = {
-    bench: String(stu.bench || 1),
     specialization: stu.specialization || '',
     project: stu.project || '',
     labPartner: stu.labPartner || '',
@@ -121,7 +119,6 @@ export function renderProfileEditModal() {
     const form = $('#profile-edit-form', root);
     if (!form) return;
     formState = {
-      bench: form.querySelector('[name="bench"]')?.value ?? formState.bench,
       specialization: form.querySelector('[name="specialization"]')?.value ?? formState.specialization,
       project: form.querySelector('[name="project"]')?.value ?? formState.project,
       labPartner: form.querySelector('[name="labPartner"]')?.value ?? formState.labPartner,
@@ -185,12 +182,6 @@ export function renderProfileEditModal() {
 
           <div class="pe-grid">
             <div class="pe-field">
-              <label for="pe-bench">${BENCH_SVG}<span>Classroom Bench</span></label>
-              <select id="pe-bench" name="bench">
-                ${CONFIG.benches.map((b) => `<option value="${b.id}" ${Number(formState.bench) === b.id ? 'selected' : ''}>${esc(b.label)} — ${esc(b.focus)}</option>`).join('')}
-              </select>
-            </div>
-            <div class="pe-field">
               <label for="pe-spec">${CHIP_SVG}<span>Specialization / Focus</span></label>
               <input id="pe-spec" name="specialization" maxlength="120" value="${esc(formState.specialization)}" placeholder="e.g. Embedded Systems, Robotics, IoT" />
             </div>
@@ -206,7 +197,7 @@ export function renderProfileEditModal() {
               <label for="pe-proj">${ROCKET_SVG}<span>Final / Favorite Project</span></label>
               <input id="pe-proj" name="project" maxlength="160" value="${esc(formState.project)}" placeholder="e.g. Auto billing system" />
             </div>
-            <div class="pe-field">
+            <div class="pe-field" style="grid-column: 1 / -1;">
               <label for="pe-tool">${TOOL_SVG}<span>Favorite Tool / Stack</span></label>
               <input id="pe-tool" name="favoriteTool" maxlength="80" value="${esc(formState.favoriteTool)}" placeholder="e.g. Oscilloscope · KiCad · VS Code" />
             </div>
@@ -510,7 +501,6 @@ export function renderProfileEditModal() {
       try {
         await saveProfile({
           roll: stu.roll,
-          bench: fd.get('bench'),
           specialization: fd.get('specialization'),
           project: finalProjectTitle,
           projects,

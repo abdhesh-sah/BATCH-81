@@ -47,7 +47,7 @@ const MILESTONES = [
     caption: 'Welcoming the new batch · 2082',
     location: 'Block B · Lab 102 & Auditorium',
     marginTop: 'First Lab Viva!',
-    marginBot: 'Backbench prep',
+    marginBot: 'Late-night prep',
     sticky: 'Who forgot the lab manual again?',
     bw: true,
   },
@@ -61,7 +61,7 @@ const MILESTONES = [
     story:
       'Breadboards, oscilloscopes, and midnight debugging sessions before viva morning. Somewhere between tangled jumper wires and shared tea breaks, lab partners became lifelong friends.',
     caption: 'Late-night lab builds · 2083',
-    location: 'Electronics Bench & Canteen',
+    location: 'Electronics Lab & Canteen',
     marginTop: '2 AM debugging',
     marginBot: 'Tea at canteen',
     sticky: 'Wait—it finally compiled!',

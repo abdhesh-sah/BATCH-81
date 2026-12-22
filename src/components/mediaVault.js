@@ -20,7 +20,7 @@ import { REMOTE } from '../lib/supabase.js';
 import { getState, setState, subscribe } from '../state.js';
 import { $, esc } from '../utils/dom.js';
 import { closeLightbox, openLightbox } from '../utils/lightbox.js';
-import { avatarImg, benchLabel, byRoll, DEPT_ORDER, students } from '../utils/students.js';
+import { avatarImg, byRoll, DEPT_ORDER, deptName, students } from '../utils/students.js';
 import { wallStoryCount } from './wall.js';
 
 const GRID_PAGE_SIZE = 48;
@@ -341,7 +341,7 @@ export function renderMedia(root, list = students) {
                     ${avatarImg(s, 'vault-student-avatar')}
                     <div>
                       <h3>${esc(s.name)}</h3>
-                      <p>${esc(s.roll)} · ${esc(benchLabel(s.bench))}</p>
+                      <p>${esc(s.roll)} · ${esc(deptName(s.dept))}</p>
                     </div>
                   </button>
                   <button type="button" class="btn" data-open-student="${s.id}" data-gallery="1">${pics.length} Photos</button>
@@ -373,7 +373,7 @@ export function renderMedia(root, list = students) {
             </div>`
           : ''
       }`
-    : `<div class="empty"><b>No matching classmate</b><p>Try a name, roll number, department or bench.</p></div>`;
+    : `<div class="empty"><b>No matching classmate</b><p>Try a name, roll number, or department.</p></div>`;
 
   const yearOrder = ['2081', '2082', '2083', '2084', '2085'];
   const timelineHtml = filtered.length
