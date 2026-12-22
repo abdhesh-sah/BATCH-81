@@ -1,7 +1,7 @@
 // Live editable student datasheet profiles layered onto static students.json.
 import { getState, setState } from '../state.js';
 import { assertUploadSize, compressImage, MAX_UPLOAD_BYTES } from '../utils/imageCompress.js';
-import { applyProfileOverrides, byRoll } from '../utils/students.js';
+import { applyProfileOverrides, byRoll, safeUrl } from '../utils/students.js';
 import { idbDelete, idbGetAll, idbPut } from './idb.js';
 import {
   extractStoragePath,
@@ -122,6 +122,9 @@ export async function saveProfile(patch) {
   const previousRawAvatar = prevRow?.raw_avatar_url ?? prevRow?.avatar_url ?? '';
   const nextRawAvatar = String(patch.avatarUrl || '').trim().slice(0, 500);
 
+  const rawLinkedin = String(patch.linkedin || '').trim();
+  const normalizedLinkedin = rawLinkedin ? (safeUrl(rawLinkedin) || rawLinkedin) : '';
+
   const row = {
     roll,
     bench: patch.bench ? Number(patch.bench) : null,
@@ -130,7 +133,7 @@ export async function saveProfile(patch) {
     lab_partner: String(patch.labPartner || '').trim().slice(0, 80),
     favorite_tool: String(patch.favoriteTool || '').trim().slice(0, 80),
     quote: String(patch.quote || '').trim().slice(0, 280),
-    linkedin: String(patch.linkedin || '').trim().slice(0, 200),
+    linkedin: normalizedLinkedin.slice(0, 200),
     avatar_url: nextRawAvatar,
     updated_at: new Date().toISOString(),
   };

@@ -15,6 +15,7 @@ export const NOTE_FOLDERS = [
 ];
 
 const COLS = 'id,user_id,author_roll,subject_roll,title,body,folder,tags,tone,visibility,pinned,created_at,updated_at';
+const PROJECT_PREFIX = '__ACEM_PROJECT_V1__:';
 const isMissingTable = (e) => e?.code === 'PGRST205' || e?.code === '42P01' || /could not find the table|does not exist/i.test(e?.message || '');
 
 let cache = [];
@@ -24,18 +25,55 @@ let loadSeq = 0;
 const subs = new Set();
 const emit = () => subs.forEach((fn) => fn());
 
+export const isProjectNote = (note) =>
+  Boolean(note && note.folder === 'projects' && String(note.body || '').startsWith(PROJECT_PREFIX));
+
 export const onNotesChange = (fn) => (subs.add(fn), () => subs.delete(fn));
 export const notesStatus = () => ({ status, error, remote: REMOTE });
-export const allNotes = () => cache;
-export const sharedNotes = () => cache.filter((n) => n.visibility !== 'private');
+export const allNotes = () => cache.filter((n) => !isProjectNote(n));
+export const sharedNotes = () => cache.filter((n) => !isProjectNote(n) && n.visibility !== 'private');
 export const notesForSubject = (roll) => {
   const key = String(roll || '').toUpperCase();
-  return key ? cache.filter((n) => (n.subjectRoll || '').toUpperCase() === key) : [];
+  return key ? cache.filter((n) => !isProjectNote(n) && (n.subjectRoll || '').toUpperCase() === key) : [];
 };
 export const sharedNotesForSubject = (roll) => {
   const key = String(roll || '').toUpperCase();
-  return key ? cache.filter((n) => n.visibility !== 'private' && (n.subjectRoll || '').toUpperCase() === key) : [];
+  return key ? cache.filter((n) => !isProjectNote(n) && n.visibility !== 'private' && (n.subjectRoll || '').toUpperCase() === key) : [];
 };
+
+export function parseProjectNote(note) {
+  if (!isProjectNote(note)) return null;
+  try {
+    const raw = JSON.parse(String(note.body).slice(PROJECT_PREFIX.length));
+    return {
+      id: note.id,
+      title: String(raw.title || note.title || '').trim(),
+      kind: String(raw.kind || 'Major Project').trim(),
+      context: String(raw.context || '').trim(),
+      summary: String(raw.summary || '').trim(),
+      tags: Array.isArray(raw.tags) ? raw.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8) : (note.tags || []),
+      github: String(raw.github || '').trim(),
+      demo: String(raw.demo || '').trim(),
+      photoId: String(raw.photoId || '').trim(),
+      photoUrl: String(raw.photoUrl || '').trim(),
+      order: Number.isFinite(Number(raw.order)) ? Number(raw.order) : 0,
+      mine: note.mine,
+      createdAt: note.createdAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function projectsForRoll(roll) {
+  const key = String(roll || '').toUpperCase();
+  if (!key) return [];
+  return cache
+    .filter((n) => isProjectNote(n) && (n.subjectRoll || '').toUpperCase() === key)
+    .map(parseProjectNote)
+    .filter((p) => p && p.title)
+    .sort((a, b) => (a.order - b.order) || String(a.createdAt).localeCompare(String(b.createdAt)));
+}
 
 const uid = () => `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -248,9 +286,75 @@ export async function deleteNote(id) {
   emit();
 }
 
-export function exportNotesMarkdown(notes = cache) {
+export function serializeProjectBody(proj, order = 0) {
+  const payload = {
+    title: String(proj.title || '').trim().slice(0, 120),
+    kind: String(proj.kind || 'Major Project').trim().slice(0, 40),
+    context: String(proj.context || '').trim().slice(0, 60),
+    summary: String(proj.summary || '').trim().slice(0, 500),
+    tags: Array.isArray(proj.tags) ? proj.tags.map((t) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 8) : [],
+    github: String(proj.github || '').trim().slice(0, 240),
+    demo: String(proj.demo || '').trim().slice(0, 240),
+    photoId: String(proj.photoId || '').trim().slice(0, 120),
+    photoUrl: String(proj.photoUrl || '').trim().slice(0, 500),
+    order: Number(order) || 0,
+  };
+  return PROJECT_PREFIX + JSON.stringify(payload);
+}
+
+export async function saveProjectsForRoll(roll, projects = []) {
+  const key = String(roll || '').trim().toUpperCase();
+  if (!key) throw new Error('Roll number is required.');
+  const user = getState().user;
+  const isAdmin = Boolean(user?.isAdmin);
+  const existing = projectsForRoll(key);
+  const existingMap = new Map(existing.map((p) => [p.id, p]));
+  const cleanNext = projects
+    .map((p, i) => ({ ...p, title: String(p.title || '').trim().slice(0, 120), order: i }))
+    .filter((p) => p.title);
+
+  const keptIds = new Set();
+  for (const proj of cleanNext) {
+    const body = serializeProjectBody(proj, proj.order);
+    const tags = Array.isArray(proj.tags) ? proj.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8) : [];
+    const prev = proj.id ? existingMap.get(proj.id) : null;
+    if (prev && (prev.mine || isAdmin)) {
+      keptIds.add(prev.id);
+      const prevBody = serializeProjectBody(prev, prev.order);
+      if (prevBody !== body || prev.title !== proj.title) {
+        await updateNote(prev.id, {
+          title: proj.title,
+          body,
+          tags,
+          folder: 'projects',
+          visibility: 'public',
+          subjectRoll: key,
+        });
+      }
+    } else {
+      const created = await createNote({
+        title: proj.title,
+        body,
+        tags,
+        folder: 'projects',
+        visibility: 'public',
+        subjectRoll: key,
+      });
+      if (created?.id) keptIds.add(created.id);
+    }
+  }
+
+  for (const prev of existing) {
+    if (!keptIds.has(prev.id) && (prev.mine || isAdmin)) {
+      await deleteNote(prev.id);
+    }
+  }
+}
+
+export function exportNotesMarkdown(notes = allNotes()) {
   const lines = ['# ACEM Batch 2081 — Exported Notes', `_Exported ${new Date().toLocaleString()}_`, ''];
   for (const n of notes) {
+    if (isProjectNote(n)) continue;
     const subj = n.subjectRoll ? byRoll(n.subjectRoll)?.name || n.subjectRoll : null;
     lines.push(`## ${n.title || 'Untitled Note'}`);
     lines.push(`- Folder: ${n.folder} · Visibility: ${n.visibility}${subj ? ` · About: ${subj}` : ''}`);

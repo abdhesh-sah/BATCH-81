@@ -2290,28 +2290,31 @@ body[data-view="vault"] {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(17, 28, 44, 0.72);
-  backdrop-filter: blur(5px);
+  background: rgba(18, 16, 14, 0.78);
+  backdrop-filter: blur(7px);
+  animation: fade 0.16s ease-out;
 }
 .vault-lb-card {
-  width: min(820px, 100%);
-  max-height: 92vh;
+  position: relative;
+  width: min(900px, 100%);
+  max-height: 94vh;
   display: flex;
   flex-direction: column;
-  background: #f8fafc;
-  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #fcf6ea 0%, #f7efe0 100%);
+  border: 1px solid #d9c8ab;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 30px 70px rgba(5, 25, 35, 0.45);
+  box-shadow: 0 32px 80px rgba(8, 6, 4, 0.55);
+  color: #182233;
 }
 .vault-lb-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 18px;
-  background: #fff;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 20px;
+  background: linear-gradient(180deg, #fefaf1 0%, #faf2e2 100%);
+  border-bottom: 1px solid #e4d6bd;
 }
 .vault-lb-student {
   display: flex;
@@ -2319,72 +2322,244 @@ body[data-view="vault"] {
   gap: 10px;
   min-width: 0;
 }
+.vault-lb-titles {
+  min-width: 0;
+}
 .vault-lb-student strong,
 .vault-lb-student small {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vault-lb-student strong {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 17px;
+  color: #162032;
 }
 .vault-lb-student small {
   font-family: var(--f-mono);
   font-size: 11px;
-  color: var(--muted);
+  color: #6b5e4a;
 }
 .vault-lb-head-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex: none;
+}
+.vault-lb-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #f2e7d2;
+  border: 1px solid #dccbb0;
+}
+.vault-lb-tool {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #3a3123;
+  font-family: var(--f-mono);
+  font-size: 13px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+.vault-lb-tool.is-pct {
+  min-width: 46px;
+  font-size: 11px;
+}
+.vault-lb-tool:hover {
+  background: #fffdf8;
+  color: #846230;
 }
 .vault-lb-count {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f2e7d2;
+  border: 1px solid #dccbb0;
   font-family: var(--f-mono);
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #544632;
 }
 .vault-lb-stage {
   position: relative;
   display: grid;
   place-items: center;
-  background: #111c2c;
-  min-height: 280px;
-  max-height: 64vh;
+  background: #171411;
+  min-height: 300px;
+  height: min(62vh, 560px);
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
 }
-.vault-lb-stage img {
+.vault-lb-stage.is-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+.vault-lb-stage.is-dragging {
+  cursor: grabbing;
+}
+.vault-lb-ambient {
+  position: absolute;
+  inset: -24px;
+  background-position: center;
+  background-size: cover;
+  filter: blur(28px) saturate(1.15) brightness(0.45);
+  transform: scale(1.1);
+  pointer-events: none;
+  opacity: 0.72;
+}
+.vault-lb-frame {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px 58px;
+}
+.vault-lb-spinner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 2.5px solid rgba(255, 253, 248, 0.25);
+  border-top-color: #e6c88a;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.vault-lb-frame.is-loading .vault-lb-spinner {
+  opacity: 1;
+  animation: lbSpin 0.75s linear infinite;
+}
+@keyframes lbSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.vault-lb-img {
   max-width: 100%;
-  max-height: 64vh;
+  max-height: 100%;
   object-fit: contain;
   display: block;
+  border-radius: 4px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  transition: transform 0.16s ease-out, opacity 0.2s ease;
+  will-change: transform;
+}
+.vault-lb-stage.is-dragging .vault-lb-img {
+  transition: none;
+}
+.vault-lb-frame.is-loading .vault-lb-img {
+  opacity: 0.15;
 }
 .vault-lb-nav {
   position: absolute;
+  z-index: 3;
   top: 50%;
   transform: translateY(-50%);
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: rgba(17, 28, 44, 0.7);
-  color: #fff;
-  font-size: 26px;
+  border: 1px solid rgba(255, 253, 248, 0.32);
+  background: rgba(23, 20, 17, 0.72);
+  color: #fffdf8;
+  font-size: 25px;
   line-height: 1;
   display: grid;
   place-items: center;
+  backdrop-filter: blur(4px);
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
 .vault-lb-nav:hover {
-  background: var(--teal);
-  border-color: var(--teal);
+  background: #846230;
+  border-color: #e6c88a;
+  transform: translateY(-50%) scale(1.06);
 }
 .vault-lb-nav.prev {
-  left: 12px;
+  left: 14px;
 }
 .vault-lb-nav.next {
-  right: 12px;
+  right: 14px;
+}
+.vault-lb-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 16px;
+  background: #efe5d2;
+  border-top: 1px solid #e1d3ba;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.vault-lb-thumb {
+  flex: none;
+  width: 46px;
+  height: 36px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background: #fffdf8;
+  opacity: 0.65;
+  overflow: hidden;
+  transition: opacity 0.15s, border-color 0.15s, transform 0.15s;
+}
+.vault-lb-thumb:hover {
+  opacity: 0.95;
+}
+.vault-lb-thumb.active {
+  opacity: 1;
+  border-color: #846230;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(72, 54, 24, 0.2);
+}
+.vault-lb-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 3px;
+  display: block;
 }
 .vault-lb-foot {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 12px 18px;
-  background: #fff;
-  border-top: 1px solid var(--line);
+  padding: 12px 20px;
+  background: linear-gradient(180deg, #faf2e2 0%, #f5ebd7 100%);
+  border-top: 1px solid #e4d6bd;
+}
+@media (max-width: 640px) {
+  .vault-lightbox {
+    padding: 8px;
+  }
+  .vault-lb-head {
+    padding: 10px 14px;
+    flex-wrap: wrap;
+  }
+  .vault-lb-tools {
+    display: none;
+  }
+  .vault-lb-stage {
+    height: 54vh;
+  }
+  .vault-lb-frame {
+    padding: 8px 12px;
+  }
+  .vault-lb-nav {
+    width: 36px;
+    height: 36px;
+    font-size: 22px;
+  }
 }
 .empty {
   padding: 60px 20px;
