@@ -36,14 +36,20 @@ function applyTransform() {
   const img = el.querySelector('.vault-lb-img');
   const stage = el.querySelector('.vault-lb-stage');
   const zoomLabel = el.querySelector('[data-lb-zoom-reset]');
+  const fitBtn = el.querySelector('[data-lb-fit]');
   if (img) {
     img.style.transform = `translate3d(${active.panX}px, ${active.panY}px, 0) scale(${active.zoom}) rotate(${active.rotate}deg)`;
+    img.classList.toggle('is-fit', active.fit === 'contain');
   }
   if (stage) {
     stage.classList.toggle('is-zoomed', active.zoom > 1);
   }
   if (zoomLabel) {
     zoomLabel.textContent = `${Math.round(active.zoom * 100)}%`;
+  }
+  if (fitBtn) {
+    fitBtn.textContent = active.fit === 'cover' ? 'Fit' : 'Fill';
+    fitBtn.title = active.fit === 'cover' ? 'Show full uncropped image' : 'Fill frame edge-to-edge';
   }
 }
 
@@ -233,6 +239,11 @@ function renderLightbox() {
         applyTransform();
         return;
       }
+      if (e.target.closest('[data-lb-fit]')) {
+        active.fit = active.fit === 'cover' ? 'contain' : 'cover';
+        applyTransform();
+        return;
+      }
       if (e.target.closest('[data-lb-download]')) {
         downloadCurrent();
         return;
@@ -247,6 +258,8 @@ function renderLightbox() {
   }
 
   const showNav = items.length > 1;
+  const leftCap = item.captionLeft ?? item.subtitle ?? '';
+  const rightCap = item.captionRight ?? (item.title ? `ACEM Batch 2081 · ${item.title}` : '');
   el.innerHTML = `
     <div class="vault-lb-card">
       <span class="ds-rivet tl" aria-hidden="true"></span>
@@ -267,6 +280,7 @@ function renderLightbox() {
             <button type="button" class="vault-lb-tool" data-lb-zoom-out title="Zoom out (-)" aria-label="Zoom out">−</button>
             <button type="button" class="vault-lb-tool is-pct" data-lb-zoom-reset title="Reset zoom (0)" aria-label="Reset zoom">${Math.round(active.zoom * 100)}%</button>
             <button type="button" class="vault-lb-tool" data-lb-zoom-in title="Zoom in (+)" aria-label="Zoom in">+</button>
+            <button type="button" class="vault-lb-tool is-fit-btn" data-lb-fit title="Show full uncropped image" aria-label="Toggle fill or fit">Fit</button>
             <button type="button" class="vault-lb-tool" data-lb-rotate title="Rotate 90° (R)" aria-label="Rotate 90 degrees">↻</button>
             <button type="button" class="vault-lb-tool" data-lb-download title="Download image" aria-label="Download image">⬇</button>
           </div>
@@ -282,6 +296,11 @@ function renderLightbox() {
           <span class="vault-lb-spinner" aria-hidden="true"></span>
           <img class="vault-lb-img" src="${esc(item.src)}" alt="${esc(item.alt || item.title)}" ${item.fallbackName ? `data-fallback="${esc(item.fallbackName)}" data-fallback-src="${esc(item.fallbackSrc || '')}"` : ''} />
         </div>
+        ${(leftCap || rightCap) ? `
+          <div class="vault-lb-captions" aria-hidden="true">
+            <span class="vault-lb-cap-l">${esc(leftCap)}</span>
+            <span class="vault-lb-cap-r">${esc(rightCap)}</span>
+          </div>` : ''}
         ${showNav ? '<button type="button" class="vault-lb-nav next" data-lb-step="1" aria-label="Next photo">›</button>' : ''}
       </div>
 
@@ -350,6 +369,7 @@ export function openLightbox({ items, index = 0, onAction = null }) {
     rotate: 0,
     panX: 0,
     panY: 0,
+    fit: 'cover',
   };
   renderLightbox();
 }

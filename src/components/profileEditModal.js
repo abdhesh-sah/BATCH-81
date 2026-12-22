@@ -1,12 +1,13 @@
 // Modal for a signed-in student (or admin) to edit a live datasheet, custom avatar, and project builds.
 import { CONFIG } from '../config.js';
-import { projectsForRoll, saveProjectsForRoll } from '../lib/notesStore.js';
-import { photosForStudent, uploadPhoto } from '../lib/photoStore.js';
+import { projectsForRoll } from '../lib/notesStore.js';
+import { photosForStudent } from '../lib/photoStore.js';
 import {
-  cleanupUnusedAvatar,
+  cleanupUnusedProfileFile,
   deleteProfileOverride,
   saveProfile,
   uploadAvatarPhoto,
+  uploadProjectPhoto,
 } from '../lib/profileStore.js';
 import { REMOTE } from '../lib/supabase.js';
 import { getState, setState } from '../state.js';
@@ -36,6 +37,9 @@ const CHECK_CIRCLE_SVG = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx
 const RESET_SVG = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 8.5A6 6 0 1 1 6 14.5M4.5 4.5v4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function seedProjects(stu) {
+  if (Array.isArray(stu.projects) && stu.projects.length) {
+    return stu.projects.map((p) => ({ ...p }));
+  }
   const saved = projectsForRoll(stu.roll);
   if (saved.length) return saved.map((p) => ({ ...p }));
   if (!String(stu.project || '').trim()) return [];
@@ -105,6 +109,7 @@ export function renderProfileEditModal() {
 
   const stuPhotos = photosForStudent(stu);
   const resolvePhotoThumb = (p) => {
+    if (p.resolvedPhotoUrl) return p.resolvedPhotoUrl;
     if (p.photoId) {
       const m = stuPhotos.find((x) => x.id === p.photoId);
       if (m?.src) return m.src;
@@ -126,16 +131,17 @@ export function renderProfileEditModal() {
     };
   };
 
-  const cleanupTempUploads = async (keepUrl = '') => {
+  const cleanupTempUploads = async (keepUrls = new Set()) => {
+    const keep = keepUrls instanceof Set ? keepUrls : new Set(keepUrls ? [keepUrls] : []);
     for (const u of tempUploadedUrls) {
-      if (u && u !== keepUrl) {
-        try { await cleanupUnusedAvatar(u, stu.roll); } catch { /* ignore */ }
+      if (u && !keep.has(u)) {
+        try { await cleanupUnusedProfileFile(u, stu.roll); } catch { /* ignore */ }
       }
     }
   };
 
   const closeAndCleanup = async () => {
-    await cleanupTempUploads('');
+    await cleanupTempUploads(new Set());
     setState({ profileEditOpen: false, profileEditRoll: null });
   };
 
@@ -433,6 +439,8 @@ export function renderProfileEditModal() {
       syncProjEditorFields();
       projDraft.photoId = '';
       projDraft.photoUrl = '';
+      projDraft.rawPhotoUrl = '';
+      projDraft.resolvedPhotoUrl = '';
       draw();
     });
 
@@ -445,16 +453,12 @@ export function renderProfileEditModal() {
       draw();
       try {
         validateImageFile(file);
-        const uploaded = await uploadPhoto({
-          file,
-          title: projDraft.title.trim() || `${stu.name} Project Build`,
-          albumId: 'minor-demos',
-          tag: 'Project',
-          subjectRoll: stu.roll,
-          visibility: 'public',
-        });
-        projDraft.photoId = uploaded.id;
-        projDraft.photoUrl = uploaded.src;
+        const uploaded = await uploadProjectPhoto(file, stu.roll);
+        if (uploaded.publicUrl) tempUploadedUrls.push(uploaded.publicUrl);
+        projDraft.photoId = '';
+        projDraft.photoUrl = uploaded.publicUrl;
+        projDraft.rawPhotoUrl = uploaded.publicUrl;
+        projDraft.resolvedPhotoUrl = uploaded.signedUrl;
         projBusy = false;
         draw();
       } catch (ex) {
@@ -509,14 +513,18 @@ export function renderProfileEditModal() {
           bench: fd.get('bench'),
           specialization: fd.get('specialization'),
           project: finalProjectTitle,
+          projects,
           labPartner: fd.get('labPartner'),
           favoriteTool: fd.get('favoriteTool'),
           quote: fd.get('quote'),
           linkedin: fd.get('linkedin'),
           avatarUrl: pendingRawAvatarUrl,
         });
-        await saveProjectsForRoll(stu.roll, projects);
-        await cleanupTempUploads(pendingRawAvatarUrl);
+        const keptUrls = new Set([
+          pendingRawAvatarUrl,
+          ...projects.map((p) => p.rawPhotoUrl || p.photoUrl).filter(Boolean),
+        ]);
+        await cleanupTempUploads(keptUrls);
         setState({ profileEditOpen: false, profileEditRoll: null });
       } catch (ex) {
         busy = false;

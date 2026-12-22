@@ -45,9 +45,11 @@ export function renderAuthUi(s) {
     menu.hidden = true;
     return;
   }
-  const first = (u.student?.name || u.email).split(/[ .@]/)[0];
+  const first = (u.student?.name || u.email).split(/[ .@]/)[0].toUpperCase();
+  const shortRoll = u.roll ? `${u.roll.slice(6, 9)}-${u.roll.slice(9)}` : '';
+  const pillLabel = shortRoll ? `${first} • ${shortRoll}` : first;
   btn.classList.add('is-user');
-  btn.innerHTML = `${u.student ? avatarImg(u.student, 'auth-avatar') : ''}<span>${esc(first)}</span>`;
+  btn.innerHTML = `${u.student ? `<span class="auth-avatar-wrap">${avatarImg(u.student, 'auth-avatar')}<span class="auth-online-dot" aria-hidden="true"></span></span>` : ''}<span>${esc(pillLabel)}</span><svg class="auth-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   menu.innerHTML = `
     <div class="um-head">
       <b>${esc(u.student?.name || 'Signed in')}</b>

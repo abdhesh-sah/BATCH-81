@@ -2,6 +2,16 @@ import { getState, setState } from '../state.js';
 import { $, svgIcon } from '../utils/dom.js';
 import { initAuthUi, renderAuthUi } from './authUi.js';
 
+const NAV_ICONS = {
+  journey: '<svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><polygon points="12.8,7.2 11.2,11.2 7.2,12.8 8.8,8.8" fill="currentColor" stroke="none"/></svg>',
+  yearbook: '<svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h5.5a2 2 0 0 1 1.5.7 2 2 0 0 1 1.5-.7H17v11h-5.5a1.8 1.8 0 0 0-1.5.8 1.8 1.8 0 0 0-1.5-.8H3v-11z"/><path d="M10 5.2v11"/></svg>',
+  roster: '<svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="9" rx="1.4"/><path d="M6.5 16h7M10 13v3"/></svg>',
+  vault: '<svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5.5" width="15" height="10.5" rx="2"/><path d="M6.5 5.5L8 3.5h4l1.5 2"/><circle cx="10" cy="10.8" r="2.5"/></svg>',
+  wall: '<svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5h11v8.5l-3 3h-8v-11.5z"/><path d="M12.5 16v-3h3M7.5 8h5M7.5 11h3.5"/></svg>',
+};
+
+const UNDERLINE_SVG = '<svg class="nav-underline" viewBox="0 0 92 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 5.5C24 2.2 58 2 80 4.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="87" cy="4.8" r="1.6" fill="currentColor"/></svg>';
+
 export const VIEWS = [
   { id: 'journey', label: 'The Journey' },
   { id: 'yearbook', label: 'Yearbook View' },
@@ -17,7 +27,7 @@ export function initHeader({ enterClass, goBoot }) {
   const classNav = $('#class-nav');
   if (classNav) {
     classNav.innerHTML = VIEWS.map(
-      (v) => `<button class="nav-link" data-view="${v.id}">${v.label}</button>`
+      (v) => `<button class="nav-link" data-view="${v.id}">${NAV_ICONS[v.id] || ''}<span>${v.label}</span>${UNDERLINE_SVG}</button>`
     ).join('');
 
     classNav.addEventListener('click', (e) => {

@@ -55,8 +55,11 @@ const ticks = Array.from({ length: 60 }, (_, i) => {
 }).join('');
 
 const visibleList = () => { const l = students.filter((s) => matches(s, getState().query)); return l.length ? l : students; };
+let activeProjModalId = null;
+let activeProjIdx = null;
 
 function resolveProjectPhotoSrc(proj) {
+  if (proj.resolvedPhotoUrl) return proj.resolvedPhotoUrl;
   if (proj.photoId) {
     const match = allPhotos().find((p) => p.id === proj.photoId);
     if (match?.src) return match.src;
@@ -65,7 +68,8 @@ function resolveProjectPhotoSrc(proj) {
 }
 
 function buildStudentProjects(s) {
-  const saved = projectsForRoll(s.roll);
+  const fromProfile = Array.isArray(s.projects) && s.projects.length ? s.projects : null;
+  const saved = fromProfile || projectsForRoll(s.roll);
   if (saved.length) {
     return saved.map((p) => ({ ...p, resolvedPhoto: resolveProjectPhotoSrc(p) }));
   }
@@ -98,7 +102,7 @@ function projectCardHtml(proj, idx) {
   const badgeLabel = proj.kind || 'Lab Build';
 
   return `
-    <article class="ds-proj-card ${photo ? 'has-photo' : ''}">
+    <article class="ds-proj-card is-clickable ${photo ? 'has-photo' : ''}" data-proj-open="${idx}" tabindex="0" role="button" aria-label="View details for ${esc(proj.title)}">
       <div class="ds-proj-head">
         <h4>${esc(proj.title)}</h4>
         <span class="ds-proj-badge">${esc(badgeLabel)}</span>
@@ -119,6 +123,7 @@ function projectCardHtml(proj, idx) {
             ${photo ? `<button type="button" class="ds-proj-photo-btn" data-proj-photo="${idx}">Project Photo (1)</button>` : ''}
           </span>
         </div>` : ''}
+      <span class="ds-proj-more">View details &rarr;</span>
       ${photo ? `
         <button type="button" class="ds-proj-polaroid" data-proj-photo="${idx}" aria-label="Preview photo for ${esc(proj.title)}">
           <img src="${esc(photo)}" alt="${esc(proj.title)}" loading="lazy" />
@@ -126,10 +131,67 @@ function projectCardHtml(proj, idx) {
     </article>`;
 }
 
+function projectDetailBody(s, projects, projIdx) {
+  const proj = projects[projIdx];
+  if (!proj) return '';
+  const gh = safeUrl(proj.github);
+  const demo = safeUrl(proj.demo);
+  const photo = proj.resolvedPhoto || '';
+  const badge = [proj.kind || 'Project', proj.context].filter(Boolean).join(' · ');
+
+  return `
+    <div class="ds-proj-detail">
+      <div class="ds-proj-detail-top">
+        <button type="button" class="btn ds-btn" data-proj-back>← Back to Profile</button>
+        ${projects.length > 1 ? `
+          <div class="ds-proj-detail-nav">
+            <button type="button" class="btn ds-btn" data-proj-step="-1">‹ Prev Build</button>
+            <span>${projIdx + 1} / ${projects.length}</span>
+            <button type="button" class="btn ds-btn" data-proj-step="1">Next Build ›</button>
+          </div>` : ''}
+      </div>
+
+      <div class="ds-proj-detail-card">
+        <div class="ds-proj-detail-main">
+          <span class="ds-proj-badge">${esc(badge)}</span>
+          <h3>${esc(proj.title)}</h3>
+          <p class="ds-proj-detail-by">Built by <b>${esc(s.name)}</b> (${esc(s.roll)})</p>
+          ${proj.summary
+            ? `<p class="ds-proj-detail-desc">${esc(proj.summary)}</p>`
+            : '<p class="ds-proj-detail-desc is-muted">No description provided yet.</p>'}
+          ${proj.tags?.length ? `
+            <div class="ds-proj-tags">
+              ${proj.tags.map((t) => `<span>[${esc(t)}]</span>`).join('')}
+            </div>` : ''}
+          ${(gh || demo) ? `
+            <div class="ds-proj-detail-actions">
+              ${gh ? `<a class="btn ds-btn" href="${esc(gh)}" target="_blank" rel="noopener noreferrer">${GITHUB_SVG} <span>Open GitHub Repo</span></a>` : ''}
+              ${demo ? `<a class="btn primary ds-btn-next" href="${esc(demo)}" target="_blank" rel="noopener noreferrer">▶ Watch Demo</a>` : ''}
+            </div>` : ''}
+        </div>
+        ${photo ? `
+          <button type="button" class="ds-proj-detail-photo" data-proj-photo="${projIdx}" aria-label="Zoom project photo for ${esc(proj.title)}">
+            <img src="${esc(photo)}" alt="${esc(proj.title)}" />
+            <span>Click to zoom</span>
+          </button>` : ''}
+      </div>
+    </div>`;
+}
+
 export function renderModal() {
   const root = $('#modal-root');
   const st = getState();
-  if (!st.modalId) { root.innerHTML = ''; document.body.classList.remove('modal-open'); return; }
+  if (!st.modalId) {
+    activeProjModalId = null;
+    activeProjIdx = null;
+    root.innerHTML = '';
+    document.body.classList.remove('modal-open');
+    return;
+  }
+  if (activeProjModalId !== st.modalId || st.gallery) {
+    activeProjModalId = st.modalId;
+    activeProjIdx = null;
+  }
   const s = byId(st.modalId); if (!s) return;
 
   const list = visibleList();
@@ -172,7 +234,7 @@ export function renderModal() {
         <button type="button" class="close ds-close" data-close aria-label="Close">✕</button>
       </header>
 
-      ${st.gallery ? galleryBody(s, stuPhotos, canAdd) : `
+      ${st.gallery ? galleryBody(s, stuPhotos, canAdd) : (activeProjIdx !== null && projects[activeProjIdx] ? projectDetailBody(s, projects, activeProjIdx) : `
       <div class="ds-body">
         <div class="ds-photo">
           <span class="ds-slip s1" aria-hidden="true"></span>
@@ -262,7 +324,7 @@ export function renderModal() {
       <div class="ds-scope">
         <span class="scope-read">SIGNAL: MEMORY RETRIEVED // CH1: ${signalKhz(s)} kHz</span>
         <svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="${wave}" /></svg>
-      </div>`}
+      </div>`)}
 
       <footer class="ds-foot">
         <button type="button" class="btn ds-btn" data-nav="-1">← PREV</button>
@@ -308,7 +370,8 @@ export function renderModal() {
     .map((p, i) => ({ proj: p, idx: i, src: p.resolvedPhoto }))
     .filter((x) => Boolean(x.src));
   root.querySelectorAll('[data-proj-photo]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       const targetIdx = Number(btn.dataset.projPhoto);
       const startAt = Math.max(0, projPhotos.findIndex((x) => x.idx === targetIdx));
       if (!projPhotos.length) return;
@@ -322,6 +385,32 @@ export function renderModal() {
         })),
         index: startAt,
       });
+    });
+  });
+
+  root.querySelectorAll('[data-proj-open]').forEach((card) => {
+    const openProj = (e) => {
+      if (e.target.closest('a, [data-proj-photo]')) return;
+      activeProjIdx = Number(card.dataset.projOpen);
+      renderModal();
+    };
+    card.addEventListener('click', openProj);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openProj(e);
+      }
+    });
+  });
+  root.querySelector('[data-proj-back]')?.addEventListener('click', () => {
+    activeProjIdx = null;
+    renderModal();
+  });
+  root.querySelectorAll('[data-proj-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!projects.length || activeProjIdx === null) return;
+      activeProjIdx = (activeProjIdx + Number(btn.dataset.projStep) + projects.length) % projects.length;
+      renderModal();
     });
   });
 

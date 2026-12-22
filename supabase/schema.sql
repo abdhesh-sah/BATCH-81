@@ -52,6 +52,7 @@ create table if not exists public.student_profiles (
   bench          smallint check (bench is null or bench between 1 and 4),
   specialization text not null default '' check (char_length(specialization) <= 120),
   project        text not null default '' check (char_length(project) <= 160),
+  projects       jsonb not null default '[]'::jsonb,
   lab_partner    text not null default '' check (char_length(lab_partner) <= 80),
   favorite_tool  text not null default '' check (char_length(favorite_tool) <= 80),
   quote          text not null default '' check (char_length(quote) <= 280),
@@ -59,6 +60,10 @@ create table if not exists public.student_profiles (
   avatar_url     text not null default '' check (char_length(avatar_url) <= 500),
   updated_at     timestamptz not null default now()
 );
+alter table public.student_profiles add column if not exists projects jsonb not null default '[]'::jsonb;
+alter table public.student_profiles drop constraint if exists student_profiles_projects_is_array;
+alter table public.student_profiles add constraint student_profiles_projects_is_array
+  check (jsonb_typeof(projects) = 'array' and jsonb_array_length(projects) <= 12) not valid;
 
 create table if not exists public.wall_posts (
   id          uuid primary key default gen_random_uuid(),

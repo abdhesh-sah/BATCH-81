@@ -113,6 +113,7 @@ const BASE_SNAPSHOT = new Map(
       bench: s.bench,
       specialization: s.specialization || '',
       project: s.project || '',
+      projects: Array.isArray(s.projects) ? s.projects : [],
       labPartner: s.labPartner || '',
       favoriteTool: s.favoriteTool || '',
       quote: s.quote || '',
@@ -133,6 +134,7 @@ export function applyProfileOverrides(overrides = []) {
     s.bench = patch?.bench ?? base.bench;
     s.specialization = patch?.specialization ?? base.specialization;
     s.project = patch?.project ?? base.project;
+    s.projects = Array.isArray(patch?.projects) ? patch.projects : base.projects;
     s.labPartner = patch?.lab_partner ?? patch?.labPartner ?? base.labPartner;
     s.favoriteTool = patch?.favorite_tool ?? patch?.favoriteTool ?? base.favoriteTool;
     s.quote = patch?.quote ?? base.quote;
