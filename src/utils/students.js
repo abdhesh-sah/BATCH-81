@@ -4,7 +4,7 @@ import { isAllowedBatchPhotoUrl } from '../lib/storageHelpers.js';
 import { esc } from './dom.js';
 
 export const students = data.filter((s) => String(s.name || '').trim());
-export const DEPT_ORDER = ['BCT', 'BEI', 'BCE', 'BEL'];
+export const DEPT_ORDER = ['BEI', 'BCT', 'BCE', 'BEL'];
 const DEFAULT_FLOWER_IMAGES = Object.freeze(
   Array.from({ length: 100 }, (_, i) => `defaults/flower-${String(i + 1).padStart(3, '0')}.jpg`)
 );

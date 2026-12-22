@@ -29,7 +29,7 @@ const SIG_SVG = `<svg class="yb-sig" viewBox="0 0 64 24" aria-hidden="true" fill
 
 const ybState = {
   dept: 'all',
-  sort: 'roll',
+  sort: 'name',
   layout: 'collage',
   limit: PAGE_SIZE,
 };
@@ -168,20 +168,20 @@ function renderResults(page, list) {
   results.innerHTML = sorted.length
     ? `<div class="yb-grid ${isCollage ? 'is-collage' : 'is-grid'}">
         ${visible
-          .map((s, idx) => {
-            const notes = notesFor(s.id).length;
-            const galleryCount = photosForStudent(s).length;
-            const variant = idx % 3;
-            const meta = DEPT_META[s.dept] || { room: `${s.dept} · Batch ${CONFIG.batch}`, badge: 'Batch 2081' };
-            const tagline = s.quote
-              ? `“${s.quote}”`
-              : s.project
-                ? `Project: ${s.project}`
-                : s.specialization
-                  ? s.specialization
-                  : `“${deptName(s.dept)} · ACEM Batch ${CONFIG.batch}”`;
+      .map((s, idx) => {
+        const notes = notesFor(s.id).length;
+        const galleryCount = photosForStudent(s).length;
+        const variant = idx % 3;
+        const meta = DEPT_META[s.dept] || { room: `${s.dept} · Batch ${CONFIG.batch}`, badge: 'Batch 2081' };
+        const tagline = s.quote
+          ? `“${s.quote}”`
+          : s.project
+            ? `Project: ${s.project}`
+            : s.specialization
+              ? s.specialization
+              : `“${deptName(s.dept)} · ACEM Batch ${CONFIG.batch}”`;
 
-            return `
+        return `
               <article class="yb-card yb-v-${variant}" data-yb-card="${s.id}">
                 ${isCollage ? cardOrnamentHtml(variant) : ''}
                 <div class="yb-photo-wrap">
@@ -213,17 +213,16 @@ function renderResults(page, list) {
                   </div>
                 </div>
               </article>`;
-          })
-          .join('')}
+      })
+      .join('')}
       </div>
-      ${
-        remaining > 0
-          ? `<div class="vault-more">
+      ${remaining > 0
+      ? `<div class="vault-more">
               <button type="button" class="btn primary" data-yb-more>Show More (${Math.min(PAGE_SIZE, remaining)} of ${remaining} left)</button>
               <button type="button" class="btn" data-yb-all>Show All (${sorted.length})</button>
             </div>`
-          : ''
-      }`
+      : ''
+    }`
     : `<div class="empty"><b>No matching classmate</b><p>Try a name, roll number, or major (BCT, BEI, BCE, BEL).</p></div>`;
 
   results._sorted = sorted;
@@ -270,8 +269,8 @@ export function renderYearbook(root, list = students, query = '') {
           <span id="yb-count" class="yb-count"></span>
           <div class="yb-sub-controls">
             <div class="yb-seg" role="group" aria-label="Sort yearbook">
+            <button type="button" class="yb-seg-btn" data-yb-sort="name">Name A–Z</button>
               <button type="button" class="yb-seg-btn" data-yb-sort="roll">Sort by Roll No.</button>
-              <button type="button" class="yb-seg-btn" data-yb-sort="name">Name A–Z</button>
             </div>
             <span class="yb-sub-sep" aria-hidden="true"></span>
             <div class="yb-seg" role="group" aria-label="Yearbook card layout">

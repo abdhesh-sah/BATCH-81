@@ -20,19 +20,8 @@ const CAMERA_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" str
 const FAIRY_LIGHTS_SVG = `<svg class="cr-fairy-lights" viewBox="0 0 360 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4 Q 60 22, 120 7 T 240 9 T 360 5" fill="none" stroke="#3c2f23" stroke-width="1.3"/><circle cx="28" cy="12" r="3.5" class="cr-bulb b1"/><circle cx="68" cy="17" r="3.5" class="cr-bulb b2"/><circle cx="108" cy="11" r="3.5" class="cr-bulb b1"/><circle cx="156" cy="8" r="3.5" class="cr-bulb b2"/><circle cx="204" cy="13" r="3.5" class="cr-bulb b1"/><circle cx="254" cy="11" r="3.5" class="cr-bulb b2"/><circle cx="302" cy="15" r="3.5" class="cr-bulb b1"/><circle cx="338" cy="9" r="3.5" class="cr-bulb b2"/></svg>`;
 
 const CLASSROOMS = {
-  BCT: {
-    room: 'BLOCK A · ROOM 204',
-    shortRoom: 'Room 204',
-    accent: 'bct',
-    tagline: 'Algorithms, systems, and late-night code reviews. Where 2081 began.',
-    caption: 'Room 204: Late night coding sessions ☕',
-    boardDoodle: 'Algorithms\ncode\ndebug() && coffee();',
-    stickies: ['Viva prep!', 'Front-row coders!', 'Late-night debugging 2 AM'],
-    ornament: 'clip',
-    icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
-  },
   BEI: {
-    room: 'BLOCK B · LAB 102',
+    room: 'BLOCK A · LAB 102',
     shortRoom: 'Lab 102',
     accent: 'bei',
     tagline: 'Oscilloscopes, microcontrollers, and solder smoke. Where 2081 began.',
@@ -41,6 +30,17 @@ const CLASSROOMS = {
     stickies: ['Check the breadboard!', 'Oscilloscope lab', 'Who has the lab manual?'],
     ornament: 'note',
     icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2.5-6 4 12 3-8 2 2H21"/></svg>',
+  },
+  BCT: {
+    room: 'BLOCK B · ROOM 204',
+    shortRoom: 'Room 204',
+    accent: 'bct',
+    tagline: 'Algorithms, systems, and late-night code reviews. Where 2081 began.',
+    caption: 'Room 204: Late night coding sessions ☕',
+    boardDoodle: 'Algorithms\ncode\ndebug() && coffee();',
+    stickies: ['Viva prep!', 'Front-row coders!', 'Late-night debugging 2 AM'],
+    ornament: 'clip',
+    icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
   },
   BCE: {
     room: 'BLOCK C · STUDIO 301',
@@ -148,8 +148,8 @@ function classroomCardHtml(dept, allInDept, matchedCount, hasQuery, isCollage) {
         ${meta.ornament === 'clip' ? '<span class="cr-paperclip"></span>' : '<span class="cr-tape"></span>'}
         <div class="cr-polaroid-img">${pics[0] ? `<img src="${esc(pics[0])}" alt="" loading="lazy" />` : '<span class="cr-photo-empty">No photo yet</span>'}</div>
         ${meta.ornament === 'note'
-          ? `<span class="cr-sticky-note">${esc(meta.caption)}</span>`
-          : `<span class="cr-polaroid-cap">${esc(meta.caption)}</span>`}
+      ? `<span class="cr-sticky-note">${esc(meta.caption)}</span>`
+      : `<span class="cr-polaroid-cap">${esc(meta.caption)}</span>`}
       </div>
     </div>` : '';
 
@@ -165,8 +165,8 @@ function classroomCardHtml(dept, allInDept, matchedCount, hasQuery, isCollage) {
           <span class="cr-emblem">${meta.icon}</span>
           <div>
             ${dept === 'BCT' || dept === 'BEL'
-              ? `<h3 class="cr-dept-name"><span class="cr-inline-code">${esc(dept)} ·</span> ${esc(deptName(dept))}</h3>`
-              : `<span class="cr-dept-code">${esc(dept)}</span><h3 class="cr-dept-name">${esc(deptName(dept))}</h3>`}
+      ? `<h3 class="cr-dept-name"><span class="cr-inline-code">${esc(dept)} ·</span> ${esc(deptName(dept))}</h3>`
+      : `<span class="cr-dept-code">${esc(dept)}</span><h3 class="cr-dept-name">${esc(deptName(dept))}</h3>`}
           </div>
         </div>
 
@@ -230,10 +230,10 @@ export function renderRoster(root, list = students, query = '') {
 
         <div class="cr-grid ${isCollage ? 'is-collage' : 'is-grid'}">
           ${visibleDepts.map((dept) => {
-            const allInDept = students.filter((s) => s.dept === dept);
-            const matchedInDept = list.filter((s) => s.dept === dept).length;
-            return classroomCardHtml(dept, allInDept, matchedInDept, Boolean(cleanQuery), isCollage);
-          }).join('')}
+      const allInDept = students.filter((s) => s.dept === dept);
+      const matchedInDept = list.filter((s) => s.dept === dept).length;
+      return classroomCardHtml(dept, allInDept, matchedInDept, Boolean(cleanQuery), isCollage);
+    }).join('')}
         </div>
 
         ${cleanQuery ? `
