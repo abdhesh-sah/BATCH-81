@@ -63,6 +63,10 @@ onNotesChange(() => {
 });
 onPhotosChange(() => {
   const s = getState();
+  if (s.mode === 'class' && (s.view === 'roster' || s.view === 'yearbook')) {
+    const list = students.filter((x) => matches(x, s.query));
+    VIEWS[s.view](classEl, list, s.query);
+  }
   if (s.modalId) renderModal();
 });
 

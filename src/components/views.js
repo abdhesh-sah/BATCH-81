@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { allPhotos, photosForStudent } from '../lib/photoStore.js';
 import { setState } from '../state.js';
 import { esc } from '../utils/dom.js';
 import { closeLightbox, openLightbox } from '../utils/lightbox.js';
@@ -65,11 +66,18 @@ const CLASSROOMS = {
   },
 };
 
-function deptPhotos(allInDept) {
+function deptPhotos(dept, allInDept) {
   const pics = [];
+  const push = (src) => {
+    if (src && !pics.includes(src)) pics.push(src);
+  };
+  for (const p of allPhotos()) {
+    if (!dept || p.dept === dept) push(p.src);
+    if (pics.length >= 6) return pics;
+  }
   for (const s of allInDept) {
-    for (const src of s.gallery || []) {
-      if (!pics.includes(src)) pics.push(src);
+    for (const p of photosForStudent(s)) {
+      push(p.src);
       if (pics.length >= 6) return pics;
     }
   }
@@ -92,7 +100,7 @@ function studentHighlight(s) {
 
 function studentCardHtml(s) {
   const notes = notesFor(s.id).length;
-  const photos = (s.gallery || []).length;
+  const photos = photosForStudent(s).length;
   const hl = studentHighlight(s);
   const footText = notes
     ? `${notes} ${notes === 1 ? 'memory' : 'memories'} pinned`
@@ -126,7 +134,7 @@ function classroomCardHtml(dept, allInDept, matchedCount, hasQuery, isCollage) {
   const extra = Math.max(0, allInDept.length - preview.length);
   const firstNames = allInDept.slice(0, 3).map((s) => s.name.split(' ')[0]).join(', ');
   const restNames = Math.max(0, allInDept.length - 3);
-  const pics = deptPhotos(allInDept);
+  const pics = deptPhotos(dept, allInDept);
   const countLabel = hasQuery
     ? `${matchedCount} / ${allInDept.length} Students`
     : `${allInDept.length} Students`;
@@ -187,7 +195,7 @@ export function renderRoster(root, list = students, query = '') {
   if (!ui.classroom) {
     const isCollage = ui.layout === 'collage';
     const visibleDepts = ui.filterDept === 'all' ? DEPT_ORDER : DEPT_ORDER.filter((d) => d === ui.filterDept);
-    const heroPics = deptPhotos(students);
+    const heroPics = deptPhotos(null, students);
 
     root.innerHTML = `
       <div class="page cr-page">
@@ -289,17 +297,26 @@ export function renderRoster(root, list = students, query = '') {
   const filtered = roomStudents;
   const visible = filtered.slice(0, ui.limit);
   const remaining = filtered.length - visible.length;
-  const roomPics = deptPhotos(roomStudents.length ? roomStudents : students.filter((s) => s.dept === dept));
+  const roomPics = deptPhotos(dept, roomStudents.length ? roomStudents : students.filter((s) => s.dept === dept));
   const projectCount = roomStudents.filter((s) => s.project).length;
-  const totalPhotosCount = roomStudents.reduce((sum, s) => sum + (s.gallery || []).length, 0);
-
-  // Build Gallery Collage View items for this classroom
   const roomCollagePhotos = [];
+  const seenSrc = new Set();
   for (const s of roomStudents) {
-    for (const src of s.gallery || []) {
-      roomCollagePhotos.push({ src, student: s });
+    for (const p of photosForStudent(s)) {
+      if (!seenSrc.has(p.src)) {
+        seenSrc.add(p.src);
+        roomCollagePhotos.push({ src: p.src, student: s });
+      }
     }
   }
+  for (const p of allPhotos()) {
+    if (p.dept === dept && !seenSrc.has(p.src)) {
+      seenSrc.add(p.src);
+      const stu = p.student || roomStudents[0] || students.find((x) => x.dept === dept);
+      if (stu) roomCollagePhotos.push({ src: p.src, student: stu });
+    }
+  }
+  const totalPhotosCount = roomCollagePhotos.length;
   const visibleCollage = roomCollagePhotos.slice(0, ui.limit);
   const remainingCollage = roomCollagePhotos.length - visibleCollage.length;
 

@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { allPhotos, photosForStudent } from '../lib/photoStore.js';
 import { getState, setState, subscribe } from '../state.js';
 import { esc } from '../utils/dom.js';
 import { closeLightbox, openLightbox } from '../utils/lightbox.js';
@@ -58,7 +59,7 @@ function openPortraitLightbox(items, idx) {
       studentId: s.id,
       footerHtml: `
         <button class="btn" data-lb-action="datasheet">Open Datasheet</button>
-        <button class="btn primary" data-lb-action="gallery">View Gallery (${(s.gallery || []).length})</button>`,
+        <button class="btn primary" data-lb-action="gallery">View Gallery (${photosForStudent(s).length})</button>`,
     })),
     index: idx,
     onAction: (btn, item) => {
@@ -98,7 +99,7 @@ function cardOrnamentHtml(variant) {
 }
 
 function scrapAttachmentHtml(s, variant, meta) {
-  const pics = s.gallery || [];
+  const pics = photosForStudent(s).map((p) => p.src);
   if (variant === 0) {
     const thumb = pics[0];
     const cap = s.labPartner ? 'Best lab partner!' : VARIANT_CAPTIONS[0];
@@ -128,7 +129,7 @@ function scrapAttachmentHtml(s, variant, meta) {
 function updateHeroStats(page) {
   const el = page.querySelector('#yb-hero-stats');
   if (!el) return;
-  const totalPhotos = students.reduce((sum, s) => sum + (s.gallery || []).length, 0);
+  const totalPhotos = allPhotos().length;
   const notesCount = totalNotes();
   const pinnedTotal = totalPhotos + notesCount;
   el.innerHTML = `
@@ -169,7 +170,7 @@ function renderResults(page, list) {
         ${visible
           .map((s, idx) => {
             const notes = notesFor(s.id).length;
-            const galleryCount = (s.gallery || []).length;
+            const galleryCount = photosForStudent(s).length;
             const variant = idx % 3;
             const meta = DEPT_META[s.dept] || { room: `${s.dept} · Batch ${CONFIG.batch}`, badge: 'Batch 2081' };
             const tagline = s.quote
