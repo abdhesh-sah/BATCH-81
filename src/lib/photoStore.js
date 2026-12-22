@@ -168,6 +168,11 @@ async function hydratePhotoRows(client, rows, myId) {
   });
 }
 
+async function hydratePhotoRow(client, row, myId) {
+  const [photo] = await hydratePhotoRows(client, [row], myId);
+  return photo;
+}
+
 async function fetchPhotoRows(client) {
   const journeyPhotoIds = new Set();
   const { data: journeyRows, error: journeyError } = await client.from('journey_photos').select('photo_id');

@@ -13,175 +13,7 @@ const PAGE_SIZE = 60;
 const ui = { composerOpen: false, editingId: null, limit: PAGE_SIZE, filter: 'all', layout: 'collage', args: null };
 let bound = false;
 
-const SEED_MEMORIES = [
-  {
-    id: 'seed-pokhara',
-    kind: 'sticky',
-    category: 'banter',
-    tags: ['sticky', 'banter'],
-    tone: 1,
-    body: 'First Year Project (Patan!) 🏔',
-    authorRoll: 'ACE081BCE004',
-    authorLabel: 'Dikshant',
-    likes: 42,
-    at: '2026-11-18T10:30:00Z',
-  },
-  {
-    id: 'seed-bei-power',
-    kind: 'sticky',
-    category: 'banter',
-    tags: ['sticky', 'banter'],
-    tone: 3,
-    body: 'Who remembers when the power went out during the BEI lab viva?! ⚡😅',
-    authorRoll: 'ACE081BEL002',
-    authorLabel: 'Raj Kumar',
-    badges: ['❤️', '😄'],
-    likes: 29,
-    at: '2026-11-19T14:15:00Z',
-  },
-  {
-    id: 'seed-room204',
-    kind: 'sticky',
-    category: 'latenights',
-    tags: ['sticky', 'latenights'],
-    tone: 0,
-    body: 'Room 204: 3 AM before project submission! 💻🍕',
-    authorRoll: 'ACE081BCT001',
-    authorLabel: 'Aaditya',
-    likes: 58,
-    at: '2026-11-20T03:00:00Z',
-  },
-  {
-    id: 'seed-bct-crew',
-    kind: 'sticky',
-    category: 'latenights',
-    tags: ['sticky', 'latenights'],
-    tone: 1,
-    body: 'Late-night code reviews & compiler errors we thought would never end. We survived!',
-    authorRoll: null,
-    authorLabel: 'BCT crew',
-    badges: ['👍', '👍'],
-    likes: 34,
-    at: '2026-11-21T01:40:00Z',
-  },
-  {
-    id: 'seed-canteen',
-    kind: 'sticky',
-    category: 'banter',
-    tags: ['sticky', 'banter'],
-    tone: 2,
-    body: 'Canteen tea & endless samosa debates ☕',
-    authorRoll: 'ACE081BCT005',
-    authorLabel: 'Aaradhya',
-    likes: 36,
-    at: '2026-11-22T11:10:00Z',
-  },
-  {
-    id: 'seed-aakriti-notes',
-    kind: 'sticky',
-    category: 'sticky',
-    tags: ['sticky'],
-    tone: 2,
-    body: 'Thanks to everyone who shared notes before the exams. You are the real MVPs! 🙌🙏',
-    authorRoll: 'ACE081BCT003',
-    authorLabel: 'Aakriti',
-    badges: ['🙏'],
-    likes: 47,
-    at: '2026-11-23T09:05:00Z',
-  },
-  {
-    id: 'seed-doodle-301',
-    kind: 'doodle',
-    category: 'doodles',
-    tags: ['doodles'],
-    body: '“Engineering is 10% concepts and 90% hope”',
-    authorLabel: 'Room 301 wisdom',
-    likes: 51,
-    at: '2026-11-24T16:20:00Z',
-  },
-  {
-    id: 'seed-fest-ticket',
-    kind: 'ticket',
-    category: 'doodles',
-    tags: ['doodles'],
-    title: 'ACEM Batch 2081 Cultural Fest',
-    subtitle: 'Backstage Crew',
-    code: 'ACEM-81-FEST',
-    likes: 27,
-    at: '2026-11-25T18:00:00Z',
-  },
-  {
-    id: 'seed-blockc-tea',
-    kind: 'sticky',
-    category: 'banter',
-    tags: ['sticky', 'banter'],
-    tone: 4,
-    body: 'Miss the morning tea runs outside Block C. ☕ Batch 2081 forever!',
-    authorRoll: 'ACE081BCE003',
-    authorLabel: 'Bises',
-    likes: 31,
-    at: '2026-11-26T08:15:00Z',
-  },
-  {
-    id: 'seed-farewell',
-    kind: 'sticky',
-    category: 'banter',
-    tags: ['sticky', 'banter'],
-    tone: 3,
-    body: 'Batch 2081 Farewell 🎓',
-    authorRoll: 'ACE081BEL001',
-    authorLabel: 'Bishwendra',
-    likes: 89,
-    at: '2026-11-27T17:45:00Z',
-  },
-  {
-    id: 'seed-oscilloscope',
-    kind: 'sticky',
-    category: 'banter',
-    tags: ['sticky', 'banter'],
-    tone: 0,
-    body: 'Spent 40 minutes debugging the circuit before realizing the power supply switch was off.',
-    authorRoll: 'ACE081BEI001',
-    authorLabel: 'Aaradhya',
-    toRoll: 'ACE081BCT001',
-    likes: 44,
-    at: '2026-11-28T13:20:00Z',
-  },
-  {
-    id: 'seed-viva-4am',
-    kind: 'sticky',
-    category: 'latenights',
-    tags: ['sticky', 'latenights'],
-    tone: 3,
-    body: '“Just one more slide and we sleep” — famous last words at 3:45 AM before final defense.',
-    authorRoll: 'ACE081BCT002',
-    authorLabel: 'Aalok',
-    likes: 38,
-    at: '2026-11-29T03:45:00Z',
-  },
-  {
-    id: 'seed-lab-sprint',
-    kind: 'sticky',
-    category: 'latenights',
-    tags: ['sticky', 'latenights'],
-    tone: 1,
-    body: 'Demo day prep & endless coffee cups ☕⚡',
-    authorRoll: 'ACE081BCT004',
-    authorLabel: 'Aalok Sah',
-    likes: 25,
-    at: '2026-11-30T21:10:00Z',
-  },
-  {
-    id: 'seed-autocad-doodle',
-    kind: 'doodle',
-    category: 'doodles',
-    tags: ['doodles', 'latenights'],
-    body: '“Ctrl+S is not a habit, it is a survival instinct.”',
-    authorLabel: 'Studio 301 proverb',
-    likes: 41,
-    at: '2026-12-01T22:00:00Z',
-  },
-];
+const SEED_MEMORIES = [];
 
 const hashOf = (v) => [...String(v)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 const rotOf = (v) => (((hashOf(v) >> 3) % 7) - 3) * 0.6;
@@ -346,12 +178,12 @@ function draw(root, list, query) {
   const q = query.trim().toLowerCase();
   const searched = q
     ? allItems.filter((it) =>
-        [it.body, it.caption, it.title, it.subtitle, it.authorLabel, byRoll(it.authorRoll)?.name, byRoll(it.toRoll)?.name]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(q)
-      )
+      [it.body, it.caption, it.title, it.subtitle, it.authorLabel, byRoll(it.authorRoll)?.name, byRoll(it.toRoll)?.name]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    )
     : allItems;
 
   const filters = [
@@ -375,8 +207,8 @@ function draw(root, list, query) {
   const composer = !ui.composerOpen || !canWrite ? '' : `
     <form class="wall-composer" id="wall-composer">
       ${REMOTE
-        ? `<p class="posting-as">${user.student ? avatarImg(user.student, 'posting-avatar') : ''}Posting as <b>${esc(user.student?.name || user.email)}</b></p>`
-        : `<div class="wall-composer-row"><input name="author" placeholder="Your name (optional)" maxlength="40" /></div>`}
+      ? `<p class="posting-as">${user.student ? avatarImg(user.student, 'posting-avatar') : ''}Posting as <b>${esc(user.student?.name || user.email)}</b></p>`
+      : `<div class="wall-composer-row"><input name="author" placeholder="Your name (optional)" maxlength="40" /></div>`}
       <textarea name="text" required rows="3" maxlength="400" placeholder="Share a memory, a favourite class moment, or a shoutout for Batch ${CONFIG.batch}..."></textarea>
       <div class="wall-composer-extras">
         <input class="wall-to" name="to" list="wall-to-list" placeholder="To a classmate (optional)" autocomplete="off" />
